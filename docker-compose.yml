@@ -1,0 +1,19 @@
+services:
+  behemoth:
+    build: .
+    image: behemoth:local
+    user: "65532:65532"
+    ports:
+      - "3000:3000"
+    environment:
+      BEHEMOTH_DB: /data/behemoth.db
+      BEHEMOTH_BIND: 0.0.0.0:3000
+    volumes:
+      - behemoth-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    # Distroless has no curl; probe from host: curl -sf localhost:3000/ready
+
+volumes:
+  behemoth-data:

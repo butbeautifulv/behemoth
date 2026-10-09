@@ -1,0 +1,31 @@
+# VCS / IDE
+.git
+.gitignore
+.github
+.cursor
+.idea
+.vscode
+*.md
+!README.md
+
+# Build / local state
+target
+data
+**/*.db
+**/*.db-*
+graphify-out
+.env
+.env.*
+!.env.example
+
+# Host-only
+scripts
+tests
+docs
+
+# Misc
+**/.DS_Store
+**/Thumbs.db
+Dockerfile*
+docker-compose*.yml
+.dockerignore
