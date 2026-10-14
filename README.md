@@ -1,6 +1,8 @@
 # Behemoth
 
-Deterministic **pentest AI ledger**: engagement → attack vector → approach branches → phase-bound actions/findings → FSM advance.
+Deterministic **pentest AI ledger**: engagement → attack vector → approach branches → phase-bound actions/findings → FSM advance, plus engagement **network topology** (hosts/ports/segments/links) and operator graph (`/ui`).
+
+**Agent entrypoint (canonical):** `GET {BEHEMOTH_BASE}/agents` or `GET {BEHEMOTH_BASE}/agents.md` (also MCP `get_agents`). Repo [AGENTS.md](AGENTS.md) is the build input embedded in the binary — not a host-disk source of truth.
 
 Private repo: https://github.com/butbeautifulv/behemoth  
 Master plan: [docs/plans/behemoth_master.plan.md](docs/plans/behemoth_master.plan.md)
@@ -63,12 +65,18 @@ DB: crate `turso`, env `BEHEMOTH_DB` (default `./data/behemoth.db`). Migrations 
 cargo test
 cargo run
 ./scripts/smoke-behemoth.sh
+./scripts/load-behemoth.sh   # server up, or script starts ephemeral on :3010
 ```
 
 ```bash
 BEHEMOTH_DB=./data/behemoth.db BEHEMOTH_BIND=127.0.0.1:3000 cargo run
 curl -sf http://127.0.0.1:3000/ready
+open http://127.0.0.1:3000/ui        # engagement list
+open http://127.0.0.1:3000/ui/e/1    # workspace — click segment/host to expand; Edges slider
+open http://127.0.0.1:3000/ui/cti    # CTI catalog (ATT&CK, kill-chain, …)
 ```
+
+Topology + inventory (CMDB-lite findings as issues): [docs/topology.md](docs/topology.md) · [docs/inventory.md](docs/inventory.md) · [AGENTS.md](AGENTS.md).
 
 ## Docker (non-root)
 
@@ -89,6 +97,8 @@ Bind-mount note: ensure the host directory is writable by uid 65532 (`chown 6553
 Health: `GET /health`, `GET /ready`  
 CTI: `/kill-chain/phases`, `/attack/tactics|techniques`, `/diamond/events`  
 Ledger: `/engagements`, `/vectors/{id}`, `/actions`, `/findings`, `/advance`, `/ledger`, `/orientation`  
+RoE: structured `roe_json` (RoeV1) on engagement; orientation exposes `roe` + `roe_gaps` (soft, no hard gates)  
+Remediation / SOC: `PATCH /findings/{id}/remediation`, `GET /vectors/{id}/soc-handoff`  
 Approaches: `/vectors/{id}/approaches` (+ dead-end / activate)  
 Methodology (empty): `GET /methodology/domains|skills`
 
@@ -101,9 +111,32 @@ Upsert from `refs/Anthropic-Cybersecurity-Skills/index.json` into methodology ta
 ```bash
 cargo test && cargo build
 ./scripts/smoke-behemoth.sh
+./scripts/load-behemoth.sh          # concurrent HTTP (starts ephemeral :3010 if needed)
 docker build -t behemoth:local .
 ```
+
+Load knobs: `LOAD_N=32`, `BEHEMOTH_BASE`, `BEHEMOTH_BIND`, `BEHEMOTH_DB`.
 
 ## License
 
 MIT — see [LICENSE](LICENSE). Anthropic Cybersecurity Skills corpus remains external (Apache-2.0).
+
+
+## Auth / ops (pre-deploy)
+
+| Env | Default | Meaning |
+|-----|---------|---------|
+| `BEHEMOTH_API_KEY` | unset | When set, mutating HTTP requires `Authorization: Bearer …` |
+| `BEHEMOTH_REQUIRE_AUTH_READ` | `false` | Gate GET APIs too (except health/ready/metrics/version/ui/static) |
+| `BEHEMOTH_ROE_HARD_GATES` | `false` | When true, `advance` returns 409 if RoE expired / outside window |
+| `BEHEMOTH_DB` | `./data/behemoth.db` | SQLite path |
+| `BEHEMOTH_BIND` | `127.0.0.1:3000` | Listen address |
+
+- Backup/restore: [docs/ops/backup-restore.md](docs/ops/backup-restore.md) · `./scripts/backup-behemoth.sh`
+- Dense lab seed: `./scripts/seed-dense-lab.sh` (needs running server)
+- Metrics: `GET /metrics` · version: `GET /version`
+- Export: `GET /engagements/{id}/export`
+- Helm: chart in monorepo `deploy/k8s/behemoth/` — see [docs/deploy/behemoth-k3s.md](../../docs/deploy/behemoth-k3s.md) when used as cxado submodule
+- MCP: `cargo run --bin behemoth-mcp` (stdio; `BEHEMOTH_BASE` + optional `BEHEMOTH_API_KEY`)
+
+Example `.env`: [`.env.example`](.env.example)

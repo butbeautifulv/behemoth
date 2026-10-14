@@ -26,15 +26,13 @@ pub fn can_fork(evidence_count: i64, reason: Option<&str>) -> DomainResult<()> {
 
 pub fn can_activate(status: &str) -> DomainResult<()> {
     match ApproachStatus::parse(status) {
-        Some(ApproachStatus::Active) => Ok(()),
+        Some(ApproachStatus::Active) | Some(ApproachStatus::Superseded) => Ok(()),
         Some(ApproachStatus::DeadEnd) => Err(DomainError::conflict(
             "cannot activate a dead_end approach",
         )),
-        Some(ApproachStatus::Superseded) | Some(ApproachStatus::Merged) => {
-            Err(DomainError::conflict(format!(
-                "cannot activate approach with status {status}"
-            )))
-        }
+        Some(ApproachStatus::Merged) => Err(DomainError::conflict(
+            "cannot activate a merged approach",
+        )),
         None => Err(DomainError::bad_request(format!(
             "unknown approach status: {status}"
         ))),
@@ -67,6 +65,7 @@ mod tests {
         assert!(require_writable("dead_end").is_err());
         assert!(can_activate("dead_end").is_err());
         assert!(can_activate("active").is_ok());
+        assert!(can_activate("superseded").is_ok());
     }
 
     #[test]

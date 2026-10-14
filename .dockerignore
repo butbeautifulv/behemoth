@@ -7,6 +7,7 @@
 .vscode
 *.md
 !README.md
+!AGENTS.md
 
 # Build / local state
 target

@@ -2,6 +2,15 @@
 name = "behemoth"
 version = "0.1.0"
 edition = "2024"
+default-run = "behemoth"
+
+[[bin]]
+name = "behemoth"
+path = "src/main.rs"
+
+[[bin]]
+name = "behemoth-mcp"
+path = "src/bin/behemoth_mcp.rs"
 
 [dependencies]
 axum = "0.8"
@@ -14,6 +23,11 @@ turso = "0.4"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+ureq = { version = "2", default-features = false, features = ["json", "tls"] }
+sha2 = "0.10"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["full", "test-util"] }
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
+http = "1"
