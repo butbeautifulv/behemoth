@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Behemoth — CTI</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("behemoth.theme");
+        if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+      } catch (_) {}
+    })();
+  </script>
+  <style>
+    html[data-theme="dark"] {
+      --bg: #050505;
+      --panel: #111111;
+      --border: #2a1515;
+      --text: #f0f0f0;
+      --muted: #8a8a8a;
+      --accent: #cc0000;
+    }
+    html[data-theme="light"] {
+      --bg: #f7f7f7;
+      --panel: #ffffff;
+      --border: #e5d0d0;
+      --text: #1a1a1a;
+      --muted: #6a6a6a;
+      --accent: #cc0000;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel);
+    }
+    .brand { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+    .brand-name {
+      font-size: 1.15rem;
+      font-weight: 600;
+      color: var(--accent);
+      margin: 0;
+    }
+    .brand-sub { font-size: 0.75rem; color: var(--muted); margin: 0; }
+    .back-link {
+      font-size: 0.75rem;
+      color: var(--muted);
+      text-decoration: none;
+      margin-left: 0.35rem;
+    }
+    .back-link:hover { color: var(--accent); }
+    .theme-toggle {
+      margin-left: auto;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.45rem 0.75rem;
+      font: inherit;
+      font-size: 0.75rem;
+      min-height: 2.25rem;
+      cursor: pointer;
+    }
+    .theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+    main { padding: 1.25rem; max-width: 1200px; width: 100%; margin: 0 auto; }
+    .hint { color: var(--muted); }
+    .hint.err { color: var(--accent); }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin: 1rem 0;
+    }
+    .tab {
+      background: var(--panel);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.4rem 0.7rem;
+      font: inherit;
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
+    .tab.active, .tab:hover {
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+    .section h2 {
+      margin: 0 0 0.6rem;
+      font-size: 0.95rem;
+      color: var(--accent);
+    }
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+      margin-bottom: 1rem;
+    }
+    .data-table th, .data-table td {
+      border-bottom: 1px solid var(--border);
+      padding: 0.35rem 0.4rem;
+      text-align: left;
+      vertical-align: top;
+    }
+    .data-table th { color: var(--muted); font-weight: 500; font-size: 0.7rem; }
+    .empty-row { color: var(--muted); font-style: italic; }
+    .raw-json { margin-top: 0.75rem; }
+    .raw-json summary {
+      cursor: pointer;
+      color: var(--muted);
+      font-size: 0.75rem;
+    }
+    pre {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.75rem;
+      overflow: auto;
+      font-size: 0.72rem;
+      max-height: 24rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1 class="brand-name">Behemoth</h1>
+      <p class="brand-sub">CTI catalog <a class="back-link" href="/ui">← Engagements</a></p>
+    </div>
+    <button type="button" class="theme-toggle" id="theme-toggle">Theme: Dark</button>
+  </header>
+  <main>
+    <div id="status" class="hint">Loading CTI…</div>
+    <div class="tabs" id="tabs"></div>
+    <div id="panel"></div>
+  </main>
+  <script>
+    const CATALOGS = [
+      {
+        id: "phases",
+        label: "Kill-chain phases",
+        url: "/kill-chain/phases",
+        cols: ["id", "name", "order", "description"],
+      },
+      {
+        id: "tactics",
+        label: "ATT&CK tactics",
+        url: "/attack/tactics",
+        cols: ["tactic_id", "name", "short_name"],
+      },
+      {
+        id: "techniques",
+        label: "ATT&CK techniques",
+        url: "/attack/techniques",
+        cols: ["technique_id", "name", "tactic_ids"],
+      },
+      {
+        id: "diamond",
+        label: "Diamond events",
+        url: "/diamond/events",
+        cols: [
+          "id",
+          "timestamp",
+          "adversary",
+          "capability",
+          "infrastructure",
+          "victim",
+          "activity",
+          "confidence",
+        ],
+      },
+      {
+        id: "domains",
+        label: "Methodology domains",
+        url: "/methodology/domains",
+        cols: ["id", "name", "description"],
+      },
+      {
+        id: "skills",
+        label: "Methodology skills",
+        url: "/methodology/skills",
+        cols: ["id", "name", "domain_id", "description"],
+      },
+    ];
+
+    function escapeHtml(s) {
+      return String(s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function fmt(v) {
+      if (v === null || v === undefined || v === "") return "—";
+      if (typeof v === "object") return JSON.stringify(v);
+      return String(v);
+    }
+
+    function syncThemeToggleLabel() {
+      const theme = document.documentElement.getAttribute("data-theme") || "dark";
+      document.getElementById("theme-toggle").textContent =
+        theme === "light" ? "Theme: Light" : "Theme: Dark";
+    }
+
+    function setTheme(theme) {
+      const t = theme === "light" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", t);
+      try {
+        localStorage.setItem("behemoth.theme", t);
+      } catch (_) {}
+      syncThemeToggleLabel();
+    }
+
+    document.getElementById("theme-toggle").addEventListener("click", () => {
+      const cur = document.documentElement.getAttribute("data-theme") || "dark";
+      setTheme(cur === "light" ? "dark" : "light");
+    });
+
+    const cache = {};
+
+    function renderTable(cols, rows) {
+      if (!rows.length) return `<p class="empty-row">none</p>`;
+      const th = cols.map((c) => `<th>${escapeHtml(c)}</th>`).join("");
+      const body = rows
+        .map(
+          (r) =>
+            `<tr>${cols
+              .map((c) => `<td>${escapeHtml(fmt(r[c]))}</td>`)
+              .join("")}</tr>`
+        )
+        .join("");
+      return `<table class="data-table"><thead><tr>${th}</tr></thead><tbody>${body}</tbody></table>`;
+    }
+
+    async function showCatalog(id) {
+      const cat = CATALOGS.find((c) => c.id === id) || CATALOGS[0];
+      document.querySelectorAll(".tab").forEach((btn) => {
+        btn.classList.toggle("active", btn.getAttribute("data-id") === cat.id);
+      });
+      const panel = document.getElementById("panel");
+      const status = document.getElementById("status");
+      panel.innerHTML = `<div class="hint">Loading ${escapeHtml(cat.label)}…</div>`;
+      try {
+        if (!cache[cat.id]) {
+          const res = await fetch(cat.url);
+          if (!res.ok) throw new Error(`${cat.url} ${res.status}`);
+          cache[cat.id] = await res.json();
+        }
+        const rows = Array.isArray(cache[cat.id]) ? cache[cat.id] : [cache[cat.id]];
+        status.textContent = `${cat.label}: ${rows.length} row${rows.length === 1 ? "" : "s"}`;
+        panel.innerHTML = `
+          <div class="section">
+            <h2>${escapeHtml(cat.label)}</h2>
+            ${renderTable(cat.cols, rows)}
+            <details class="raw-json"><summary>Raw JSON</summary><pre>${escapeHtml(
+              JSON.stringify(cache[cat.id], null, 2)
+            )}</pre></details>
+          </div>`;
+      } catch (e) {
+        status.classList.add("err");
+        status.textContent = String(e);
+        panel.innerHTML = `<div class="hint err">${escapeHtml(String(e))}</div>`;
+      }
+    }
+
+    (async function boot() {
+      syncThemeToggleLabel();
+      const tabs = document.getElementById("tabs");
+      tabs.innerHTML = CATALOGS.map(
+        (c) =>
+          `<button type="button" class="tab" data-id="${c.id}">${escapeHtml(c.label)}</button>`
+      ).join("");
+      tabs.querySelectorAll(".tab").forEach((btn) => {
+        btn.addEventListener("click", () => showCatalog(btn.getAttribute("data-id")));
+      });
+      await showCatalog("phases");
+    })();
+  </script>
+</body>
+</html>

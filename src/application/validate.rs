@@ -12,6 +12,18 @@ pub fn require_text(value: &str, field: &str) -> DomainResult<()> {
     Ok(())
 }
 
+/// Blank / whitespace-only optional text becomes `None`.
+pub fn normalize_optional_text(value: Option<String>) -> Option<String> {
+    value.and_then(|s| {
+        let t = s.trim();
+        if t.is_empty() {
+            None
+        } else {
+            Some(t.to_string())
+        }
+    })
+}
+
 pub fn validate_phase_payload(payload: &PhasePayload) -> DomainResult<()> {
     require_text(&payload.name, "name")
 }
@@ -83,6 +95,16 @@ mod tests {
         assert!(validate_technique_id("T1059.001").is_ok());
         assert!(validate_technique_id("TA0001").is_err());
         assert!(validate_technique_id("T 1059").is_err());
+    }
+
+    #[test]
+    fn normalize_optional_text_trims_blank() {
+        assert_eq!(
+            normalize_optional_text(Some("  fix  ".into())),
+            Some("fix".into())
+        );
+        assert_eq!(normalize_optional_text(Some("   ".into())), None);
+        assert_eq!(normalize_optional_text(None), None);
     }
 
     #[test]

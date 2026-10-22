@@ -36,8 +36,8 @@ CREATE TABLE IF NOT EXISTS ledger_entry (
     FOREIGN KEY (vector_id) REFERENCES attack_vector(id) ON DELETE CASCADE
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS idx_ledger_idempotency
-    ON ledger_entry(idempotency_key)
+CREATE UNIQUE INDEX IF NOT EXISTS idx_ledger_idempotency_vector
+    ON ledger_entry(vector_id, idempotency_key)
     WHERE idempotency_key IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS finding (

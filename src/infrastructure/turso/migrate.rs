@@ -9,6 +9,30 @@ const MIGRATIONS: &[(&str, &str)] = &[
     ("002_ledger", include_str!("../../../migrations/002_ledger.sql")),
     ("003_methodology", include_str!("../../../migrations/003_methodology.sql")),
     ("004_approach", include_str!("../../../migrations/004_approach.sql")),
+    (
+        "005_remediation",
+        include_str!("../../../migrations/005_remediation.sql"),
+    ),
+    (
+        "006_idempotency_scope",
+        include_str!("../../../migrations/006_idempotency_scope.sql"),
+    ),
+    (
+        "007_topology",
+        include_str!("../../../migrations/007_topology.sql"),
+    ),
+    (
+        "008_issue_ledger",
+        include_str!("../../../migrations/008_issue_ledger.sql"),
+    ),
+    (
+        "009_host_component",
+        include_str!("../../../migrations/009_host_component.sql"),
+    ),
+    (
+        "010_focus_vector",
+        include_str!("../../../migrations/010_focus_vector.sql"),
+    ),
 ];
 
 pub async fn run_migrations(conn: &Connection) -> DomainResult<Vec<String>> {
@@ -45,7 +69,66 @@ pub async fn run_migrations(conn: &Connection) -> DomainResult<Vec<String>> {
         applied.push((*version).to_string());
         tracing::info!(version, "applied migration");
     }
+    // After 010 column exists: pick deepest active as focus, shelve other actives.
+    // Runs in Rust (Turso rejects correlated subqueries in UPDATE).
+    if is_applied(conn, "010_focus_vector").await? {
+        backfill_focus_vectors(conn).await?;
+    }
     Ok(applied)
+}
+
+/// Pick deepest active vector per engagement as focus; shelve other actives.
+async fn backfill_focus_vectors(conn: &Connection) -> DomainResult<()> {
+    let eng_ids: Vec<i64> = {
+        let mut rows = conn
+            .query(
+                "SELECT id FROM engagement WHERE focus_vector_id IS NULL",
+                (),
+            )
+            .await
+            .map_err(storage_err)?;
+        let mut ids = Vec::new();
+        while let Some(row) = rows.next().await.map_err(storage_err)? {
+            ids.push(value_i64_mig(&row.get_value(0).map_err(storage_err)?)?);
+        }
+        ids
+    };
+    for eid in eng_ids {
+        let mut rows = conn
+            .query(
+                "SELECT id FROM attack_vector WHERE engagement_id = ?1 AND status = 'active'
+                 ORDER BY current_phase_index DESC, id DESC LIMIT 1",
+                [eid],
+            )
+            .await
+            .map_err(storage_err)?;
+        let Some(row) = rows.next().await.map_err(storage_err)? else {
+            continue;
+        };
+        let focus_id = value_i64_mig(&row.get_value(0).map_err(storage_err)?)?;
+        drop(rows);
+        conn.execute(
+            "UPDATE engagement SET focus_vector_id = ?1 WHERE id = ?2 AND focus_vector_id IS NULL",
+            (focus_id, eid),
+        )
+        .await
+        .map_err(storage_err)?;
+        conn.execute(
+            "UPDATE attack_vector SET status = 'shelved'
+             WHERE engagement_id = ?1 AND status = 'active' AND id != ?2",
+            (eid, focus_id),
+        )
+        .await
+        .map_err(storage_err)?;
+    }
+    Ok(())
+}
+
+fn value_i64_mig(v: &turso::Value) -> DomainResult<i64> {
+    match v {
+        turso::Value::Integer(i) => Ok(*i),
+        other => Err(DomainError::Storage(format!("expected integer, got {other:?}"))),
+    }
 }
 
 async fn is_applied(conn: &Connection, version: &str) -> DomainResult<bool> {

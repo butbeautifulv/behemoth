@@ -8,7 +8,12 @@ services:
     environment:
       BEHEMOTH_DB: /data/behemoth.db
       BEHEMOTH_BIND: 0.0.0.0:3000
+      # Set BEHEMOTH_API_KEY in a local override / secrets — never commit real keys.
+      # BEHEMOTH_API_KEY: ""
+      # BEHEMOTH_REQUIRE_AUTH_READ: "false"
+      # BEHEMOTH_ROE_HARD_GATES: "false"
     volumes:
+      # Persist SQLite across restarts; backup: docs/ops/backup-restore.md
       - behemoth-data:/data
     read_only: true
     tmpfs:

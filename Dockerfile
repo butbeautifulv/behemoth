@@ -4,15 +4,18 @@ FROM rust:1-bookworm AS builder
 WORKDIR /app
 
 COPY Cargo.toml Cargo.lock ./
-RUN mkdir -p src && \
+RUN mkdir -p src/bin && \
     echo 'fn main() {}' > src/main.rs && \
+    echo 'fn main() {}' > src/bin/behemoth_mcp.rs && \
     echo '' > src/lib.rs && \
-    cargo build --release && \
+    cargo build --release --bin behemoth && \
     rm -rf src
 
 COPY src ./src
 COPY migrations ./migrations
-RUN touch src/main.rs src/lib.rs && cargo build --release
+COPY static ./static
+COPY AGENTS.md ./
+RUN touch src/main.rs src/lib.rs src/bin/behemoth_mcp.rs && cargo build --release --bin behemoth
 
 # Named volumes are root-owned; pre-create /data as uid 65532 (distroless cannot chown).
 FROM debian:bookworm-slim AS runtime

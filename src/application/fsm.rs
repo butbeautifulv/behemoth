@@ -74,6 +74,7 @@ mod tests {
             ],
             created_at: "t".into(),
             active_approach_id: Some(1),
+            is_focus: None,
         }
     }
 

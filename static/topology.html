@@ -1,0 +1,2565 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Behemoth</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("behemoth.theme");
+        if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+      } catch (_) {}
+    })();
+  </script>
+  <script src="/static/vendor/dagre.min.js"></script>
+  <script src="/static/vendor/klay.js"></script>
+  <script src="/static/vendor/elk.bundled.js"></script>
+  <style>
+    :root {
+      --aside-w: 380px;
+    }
+    html[data-theme="dark"] {
+      --bg: #050505;
+      --panel: #111111;
+      --border: #2a1515;
+      --text: #f0f0f0;
+      --muted: #8a8a8a;
+      --accent: #cc0000;
+      --seg: #7a0000;
+      --host: #b30000;
+      --vector: #ff4d6d;
+      --vector-ring: #ffb3c1;
+      --vector-edge: #ff758f;
+      --port: #4d0000;
+      --edge: #3d1010;
+      --edge-label: #8a5050;
+      --selected: #ff1a1a;
+      --canvas: #000000;
+      --key: #cc0000;
+      --str: #e8e8e8;
+      --num: #ffcccc;
+      --bool: #ff6666;
+      --null: #666;
+      --badge-fg: #ffffff;
+    }
+    html[data-theme="light"] {
+      --bg: #f7f7f7;
+      --panel: #ffffff;
+      --border: #e5d0d0;
+      --text: #1a1a1a;
+      --muted: #6a6a6a;
+      --accent: #cc0000;
+      --seg: #9a2020;
+      --host: #c43030;
+      --vector: #e83e5c;
+      --vector-ring: #9a2040;
+      --vector-edge: #d63a58;
+      --port: #7a3030;
+      --edge: #c4a0a0;
+      --edge-label: #8a6060;
+      --selected: #e00000;
+      --canvas: #f0ecec;
+      --key: #b00000;
+      --str: #1a1a1a;
+      --num: #8a2020;
+      --bool: #cc0000;
+      --null: #888;
+      --badge-fg: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      height: 100%;
+      overflow: hidden;
+    }
+    body {
+      margin: 0;
+      font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: grid;
+      grid-template-rows: auto 1fr;
+      min-height: 0;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1rem;
+      align-items: center;
+      padding: 0.85rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel);
+    }
+    .header-brand {
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+      min-width: 0;
+      margin-right: 0.25rem;
+    }
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+    }
+    .brand-name {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin: 0;
+      letter-spacing: 0.02em;
+      color: var(--accent);
+    }
+    .back-link {
+      font-size: 0.75rem;
+      color: var(--muted);
+      text-decoration: none;
+    }
+    .back-link:hover { color: var(--accent); }
+    .eng-title {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: min(28rem, 50vw);
+    }
+    .header-tools {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.65rem 0.75rem;
+      flex: 1;
+      min-width: 0;
+    }
+    label {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 0.2rem;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    input, select {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.4rem 0.65rem;
+      font: inherit;
+      min-width: 5.5rem;
+      max-width: 16rem;
+      min-height: 2.25rem;
+    }
+    select { min-width: 10rem; }
+    input:focus, select:focus {
+      outline: 1px solid var(--accent);
+      border-color: var(--accent);
+    }
+    .opacity-label input[type="range"] {
+      min-width: 7rem;
+      max-width: 9rem;
+      min-height: 1.25rem;
+      padding: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .tool-btn {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.4rem 0.65rem;
+      font: inherit;
+      font-size: 0.75rem;
+      min-height: 2.25rem;
+      cursor: pointer;
+    }
+    .tool-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    #status {
+      margin-left: auto;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    #status.err { color: var(--accent); }
+    .theme-toggle {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.4rem 0.65rem;
+      font: inherit;
+      font-size: 0.75rem;
+      min-height: 2.25rem;
+      cursor: pointer;
+    }
+    .theme-toggle:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .picker {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 0.2rem;
+      font-size: 0.75rem;
+      color: var(--muted);
+      min-width: 12rem;
+    }
+    .picker-trigger {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 0.15rem;
+      text-align: left;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.35rem 0.65rem;
+      font: inherit;
+      min-width: 12rem;
+      max-width: 18rem;
+      min-height: 2.25rem;
+      cursor: pointer;
+    }
+    .picker-trigger:hover, .picker.open .picker-trigger {
+      border-color: var(--accent);
+      outline: 1px solid var(--accent);
+    }
+    .picker-trigger .ptitle {
+      font-size: 0.85rem;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+    .picker-trigger .pmeta {
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+    .picker-pop {
+      display: none;
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      z-index: 20;
+      width: min(22rem, 90vw);
+      max-height: 18rem;
+      overflow: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.4rem;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.55);
+    }
+    .picker.open .picker-pop { display: flex; flex-direction: column; gap: 0.35rem; }
+    .pick-card {
+      display: block;
+      width: 100%;
+      text-align: left;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.55rem 0.65rem;
+      font: inherit;
+      cursor: pointer;
+    }
+    .pick-card:hover { border-color: var(--accent); }
+    .pick-card.active {
+      border-color: var(--accent);
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+    .pick-card .cname { font-size: 0.85rem; font-weight: 600; color: var(--accent); }
+    .pick-card .crow {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem 0.75rem;
+      margin-top: 0.25rem;
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+    .pick-card .crow b { color: var(--text); font-weight: 500; }
+    main {
+      display: grid;
+      grid-template-columns: 1fr var(--aside-w, 380px);
+      min-height: 0;
+      height: 100%;
+      overflow: hidden;
+    }
+    #canvas-wrap {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      height: 100%;
+      background: var(--canvas);
+      overflow: hidden;
+    }
+    canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+    canvas.dragging { cursor: grabbing; }
+    .zoom-controls {
+      position: absolute;
+      right: 0.75rem;
+      bottom: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      z-index: 2;
+    }
+    .zoom-controls button {
+      width: 2rem;
+      height: 2rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--panel);
+      color: var(--text);
+      font: inherit;
+      font-size: 1rem;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .zoom-controls button:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .zoom-controls button.fit { font-size: 0.65rem; letter-spacing: 0.02em; }
+    .aside-shell {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      border-left: 1px solid var(--border);
+      background: var(--panel);
+      overflow: hidden;
+    }
+    .aside-resizer {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 6px;
+      cursor: col-resize;
+      z-index: 5;
+      background: transparent;
+    }
+    .aside-resizer:hover, .aside-resizer.active {
+      background: rgba(204, 0, 0, 0.35);
+    }
+    aside {
+      padding: 1rem 1rem 1rem 1.1rem;
+      overflow: auto;
+      font-size: 0.85rem;
+      flex: 1;
+      min-height: 0;
+    }
+    aside h2 { margin: 0 0 0.75rem; font-size: 0.95rem; color: var(--accent); }
+    .hint { color: var(--muted); margin-bottom: 0.75rem; }
+    .field-grid {
+      display: grid;
+      grid-template-columns: minmax(5.5rem, 32%) 1fr;
+      gap: 0.35rem 0.75rem;
+      margin-bottom: 0.85rem;
+    }
+    .field-grid dt { color: var(--muted); font-size: 0.72rem; }
+    .field-grid dd { margin: 0; color: var(--text); word-break: break-word; }
+    .section { margin: 0 0 1rem; }
+    .section h3 {
+      margin: 0 0 0.45rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--accent);
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+    }
+    .data-table th, .data-table td {
+      border-bottom: 1px solid var(--border);
+      padding: 0.35rem 0.4rem;
+      text-align: left;
+      vertical-align: top;
+    }
+    .data-table th { color: var(--muted); font-weight: 500; font-size: 0.7rem; }
+    .empty-row { color: var(--muted); font-style: italic; }
+    .plan-trail {
+      font-size: 0.8rem;
+      line-height: 1.45;
+      word-break: break-word;
+      margin: 0 0 0.75rem;
+    }
+    .plan-trail .plan-sep { color: var(--muted); margin: 0 0.15rem; }
+    .plan-trail .plan-current {
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .chip-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      margin: 0 0 0.75rem;
+    }
+    .chip {
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0.2rem 0.45rem;
+      font-size: 0.72rem;
+      color: var(--muted);
+      background: var(--bg);
+    }
+    .chip.warn { color: var(--accent); border-color: var(--accent); }
+    .badge {
+      display: inline-block;
+      font-size: 0.65rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 0.1rem 0.35rem;
+      border-radius: 3px;
+      margin-left: 0.35rem;
+      vertical-align: middle;
+      color: var(--badge-fg);
+      background: var(--muted);
+    }
+    .badge.focus { background: var(--accent); }
+    .badge.shelved { background: #555; }
+    .badge.completed { background: #2a6a2a; }
+    .mode-seg {
+      display: flex;
+      gap: 0;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      min-height: 2.25rem;
+    }
+    .mode-seg button {
+      background: var(--bg);
+      color: var(--muted);
+      border: none;
+      border-right: 1px solid var(--border);
+      padding: 0.4rem 0.75rem;
+      font: inherit;
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
+    .mode-seg button:last-child { border-right: none; }
+    .mode-seg button.active {
+      background: var(--accent);
+      color: var(--badge-fg);
+    }
+    .mode-seg button:hover:not(.active) { color: var(--accent); }
+    body.canvas-mode-attack .topo-only { display: none; }
+    .raw-json { margin-top: 1rem; }
+    .raw-json summary {
+      cursor: pointer;
+      color: var(--muted);
+      font-size: 0.75rem;
+      list-style: none;
+    }
+    .raw-json summary::-webkit-details-marker { display: none; }
+    .raw-json summary::before { content: "▸ "; color: var(--accent); }
+    .raw-json[open] > summary::before { content: "▾ "; }
+    .json-view { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 0.78rem; line-height: 1.45; margin-top: 0.5rem; }
+    .json-view .row { display: flex; flex-wrap: wrap; gap: 0.15rem 0.35rem; }
+    .json-view .k { color: var(--key); }
+    .json-view .s { color: var(--str); }
+    .json-view .n { color: var(--num); }
+    .json-view .b { color: var(--bool); }
+    .json-view .u { color: var(--null); font-style: italic; }
+    .json-view details { margin-left: 0.6rem; }
+    .json-view summary {
+      cursor: pointer;
+      color: var(--muted);
+      list-style: none;
+    }
+    .json-view summary::-webkit-details-marker { display: none; }
+    .json-view summary::before { content: "▸ "; color: var(--accent); }
+    .json-view details[open] > summary::before { content: "▾ "; }
+    @media (max-width: 800px) {
+      main {
+        grid-template-columns: 1fr;
+        grid-template-rows: minmax(40vh, 1fr) minmax(30vh, 1fr);
+      }
+      .aside-shell { border-left: none; border-top: 1px solid var(--border); }
+      .aside-resizer { display: none; }
+      #status { margin-left: 0; width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-brand">
+      <div class="brand-row">
+        <h1 class="brand-name">Behemoth</h1>
+        <a class="back-link" href="/ui">← Engagements</a>
+      </div>
+      <p class="eng-title" id="eng-title">loading…</p>
+    </div>
+    <input type="hidden" id="eng" value="" />
+    <div class="header-tools">
+      <div class="picker" id="vec-picker" data-picker="vec">
+        <span>Vector</span>
+        <button type="button" class="picker-trigger" id="vec-trigger" aria-haspopup="listbox">
+          <span class="ptitle">— none —</span>
+          <span class="pmeta"></span>
+        </button>
+        <div class="picker-pop" id="vec-pop" role="listbox"></div>
+        <input type="hidden" id="vec" value="" />
+      </div>
+      <div class="mode-seg" id="canvas-mode" role="group" aria-label="Canvas mode">
+        <button type="button" data-mode="topology" class="active" id="mode-topology">Topology</button>
+        <button type="button" data-mode="attack" id="mode-attack">Attack path</button>
+      </div>
+      <label class="opacity-label">Edges
+        <input type="range" id="edge-opacity" min="0" max="100" value="50" title="Edge opacity" />
+      </label>
+      <button type="button" class="tool-btn topo-only" id="collapse-all" title="Show segments only">Collapse all</button>
+      <button type="button" class="tool-btn topo-only" id="expand-hosts" title="Expand all segment hosts">Expand hosts</button>
+      <label>Layout
+        <select id="layout">
+          <option value="dagre_tb" selected>Dagre ↓</option>
+          <option value="dagre_lr">Dagre →</option>
+          <option value="klay_tb">Klay ↓</option>
+          <option value="klay_lr">Klay →</option>
+          <option value="elk_tb">ELK ↓</option>
+          <option value="elk_lr">ELK →</option>
+          <option value="manual">manual</option>
+        </select>
+      </label>
+      <button type="button" class="theme-toggle" id="theme-toggle" title="Toggle theme">Theme: Dark</button>
+      <span id="status">loading…</span>
+    </div>
+  </header>
+  <main>
+    <div id="canvas-wrap">
+      <canvas id="c"></canvas>
+      <div class="zoom-controls">
+        <button type="button" id="zoom-in" title="Zoom in">+</button>
+        <button type="button" id="zoom-out" title="Zoom out">−</button>
+        <button type="button" id="zoom-fit" class="fit" title="Fit">Fit</button>
+      </div>
+    </div>
+    <div class="aside-shell">
+      <div class="aside-resizer" id="aside-resizer" title="Drag to resize"></div>
+      <aside>
+        <h2 id="detail-title">Select a node</h2>
+        <div id="detail" class="hint">Graph loads automatically. Scroll to zoom, drag empty space to pan.</div>
+      </aside>
+    </div>
+  </main>
+  <script>
+    const canvas = document.getElementById("c");
+    const ctx = canvas.getContext("2d");
+    const LABEL_PAD = 88;
+    const MARGIN = 40;
+    const SCALE_MIN = 0.15;
+    const SCALE_MAX = 4;
+    const LABEL_MIN_SCALE = 0.55;
+    const EDGE_LABEL_MIN_SCALE = 0.75;
+    const BADGE_TEXT_MIN_SCALE = 0.35;
+
+    let fullGraphNodes = [];
+    let fullGraphEdges = [];
+    let nodes = [];
+    let edges = [];
+    let positions = new Map();
+    let selected = null;
+    let loadSeq = 0;
+    let layoutSeq = 0;
+    const expandedSegments = new Set();
+    const expandedHosts = new Set();
+    let edgeOpacity = 0.5;
+    let expandClickId = null;
+
+    let view = { scale: 1, tx: 0, ty: 0 };
+
+    let dragId = null;
+    let dragOffset = { x: 0, y: 0 };
+    let dragStart = { x: 0, y: 0 };
+    let panning = false;
+    let panStart = { x: 0, y: 0, tx: 0, ty: 0 };
+    let moved = false;
+
+    const elk = typeof ELK === "function" ? new ELK() : null;
+    const hasDagre = typeof dagre !== "undefined" && dagre && dagre.graphlib;
+    const klayApi = typeof $klay !== "undefined" ? $klay : null;
+
+    function nodeBox(n) {
+      const r = radiusFor(n.kind);
+      return {
+        width: Math.max(2 * r + LABEL_PAD * 0.55, 48),
+        height: Math.max(2 * r + 8, 32),
+      };
+    }
+
+    function layoutEdges() {
+      const out = [];
+      edges.forEach((e, i) => {
+        if (e.kind === "addressed") return;
+        if (!e.from || !e.to || e.from === e.to) return;
+        out.push({ id: e.id || `e${i}`, from: e.from, to: e.to });
+      });
+      return out;
+    }
+
+    function cssVar(name) {
+      return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    }
+
+    function radiusFor(kind) {
+      if (kind === "segment") return 24;
+      if (kind === "vector") return 20;
+      if (kind === "phase") return 18;
+      if (kind === "approach") return 15;
+      if (kind === "finding") return 14;
+      if (kind === "technique" || kind === "tactic") return 13;
+      if (kind === "port") return 12;
+      return 16;
+    }
+
+    function nodeKindById(id) {
+      const n = nodes.find((x) => x.id === id);
+      return n ? n.kind : null;
+    }
+
+    function pathDiamond(cx, cy, r) {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - r);
+      ctx.lineTo(cx + r, cy);
+      ctx.lineTo(cx, cy + r);
+      ctx.lineTo(cx - r, cy);
+      ctx.closePath();
+    }
+
+    function hitDiamond(wx, wy, cx, cy, r) {
+      return Math.abs(wx - cx) / r + Math.abs(wy - cy) / r <= 1;
+    }
+
+    function parseMeta(n) {
+      let meta = n && n.meta;
+      if (typeof meta === "string") {
+        try {
+          meta = JSON.parse(meta);
+        } catch (_) {
+          return null;
+        }
+      }
+      return meta && typeof meta === "object" ? meta : null;
+    }
+
+    function openIssueCount(n) {
+      if (!n || n.kind !== "host") return 0;
+      return Number((parseMeta(n) || {}).open_issue_count) || 0;
+    }
+
+    function hostSegmentNodeId(n) {
+      const meta = parseMeta(n);
+      if (!meta || meta.segment_id == null || meta.segment_id === "") return null;
+      return `segment:${meta.segment_id}`;
+    }
+
+    function portParentHostId(portId) {
+      for (const e of fullGraphEdges) {
+        if (e.kind === "listens" && e.to === portId) return e.from;
+      }
+      return null;
+    }
+
+    function segmentHasHosts(segId) {
+      return fullGraphNodes.some(
+        (n) => n.kind === "host" && hostSegmentNodeId(n) === segId
+      );
+    }
+
+    function hostHasPorts(hostId) {
+      return fullGraphEdges.some((e) => e.kind === "listens" && e.from === hostId);
+    }
+
+    function isExpandable(n) {
+      if (!n) return false;
+      if (n.kind === "segment") return segmentHasHosts(n.id);
+      if (n.kind === "host") return hostHasPorts(n.id);
+      return false;
+    }
+
+    function isExpanded(n) {
+      if (!n) return false;
+      if (n.kind === "segment") return expandedSegments.has(n.id);
+      if (n.kind === "host") return expandedHosts.has(n.id);
+      return false;
+    }
+
+    function nodeById(id) {
+      return fullGraphNodes.find((n) => n.id === id) || null;
+    }
+
+    /** Map a graph endpoint onto the nearest visible ancestor (port→host→segment). */
+    function displayEndpoint(id, visible) {
+      if (visible.has(id)) return id;
+      const n = nodeById(id);
+      if (!n) return null;
+      if (n.kind === "host") {
+        const sid = hostSegmentNodeId(n);
+        return sid && visible.has(sid) ? sid : null;
+      }
+      if (n.kind === "port") {
+        const hid = portParentHostId(id);
+        if (hid && visible.has(hid)) return hid;
+        if (hid) {
+          const host = nodeById(hid);
+          const sid = host && hostSegmentNodeId(host);
+          if (sid && visible.has(sid)) return sid;
+        }
+        return null;
+      }
+      return null;
+    }
+
+    function applyVisibleFilter() {
+      if (canvasMode === "attack") {
+        nodes = fullGraphNodes.slice();
+        edges = (fullGraphEdges || []).filter(
+          (e) => e && e.from && e.to && e.from !== e.to
+        );
+        if (selected) {
+          selected = nodes.find((n) => n.id === selected.id) || null;
+        }
+        return;
+      }
+      const segFilter = urlFilters().segment;
+      const wantSeg = segFilter
+        ? segFilter.startsWith("segment:")
+          ? segFilter
+          : `segment:${segFilter}`
+        : null;
+      const visible = new Set();
+      for (const n of fullGraphNodes) {
+        if (wantSeg) {
+          if (n.kind === "segment" && n.id !== wantSeg) continue;
+          if (n.kind === "host") {
+            const sid = hostSegmentNodeId(n);
+            if (sid && sid !== wantSeg) continue;
+          }
+          if (n.kind === "port") {
+            const hid = portParentHostId(n.id);
+            const host = hid ? fullGraphNodes.find((x) => x.id === hid) : null;
+            const sid = host ? hostSegmentNodeId(host) : null;
+            if (sid && sid !== wantSeg) continue;
+          }
+        }
+        if (n.kind === "segment" || n.kind === "vector") {
+          visible.add(n.id);
+        } else if (n.kind === "host") {
+          const sid = hostSegmentNodeId(n);
+          if (!sid || expandedSegments.has(sid)) visible.add(n.id);
+        } else if (n.kind === "port") {
+          const hid = portParentHostId(n.id);
+          if (hid && expandedHosts.has(hid)) visible.add(n.id);
+        } else {
+          visible.add(n.id);
+        }
+      }
+      nodes = fullGraphNodes.filter((n) => visible.has(n.id));
+
+      // Roll edges up to visible ancestors so vector↔host stays attached when
+      // hosts are collapsed into their segment (same for port→host).
+      const rolled = [];
+      const seen = new Set();
+      for (const e of fullGraphEdges) {
+        if (e.kind === "addressed") continue;
+        const from = displayEndpoint(e.from, visible);
+        const to = displayEndpoint(e.to, visible);
+        if (!from || !to || from === to) continue;
+        const key = `${from}\0${to}\0${e.kind}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        if (from === e.from && to === e.to) {
+          rolled.push(e);
+        } else {
+          rolled.push({
+            id: `roll:${e.id}`,
+            from,
+            to,
+            kind: e.kind,
+            label: e.label || e.kind,
+          });
+        }
+      }
+      edges = rolled;
+
+      if (selected && !visible.has(selected.id)) {
+        selected = null;
+      } else if (selected) {
+        selected = nodes.find((n) => n.id === selected.id) || selected;
+      }
+    }
+
+    function toggleExpand(n) {
+      if (!n || !isExpandable(n)) return false;
+      if (n.kind === "segment") {
+        if (expandedSegments.has(n.id)) {
+          expandedSegments.delete(n.id);
+          for (const h of fullGraphNodes) {
+            if (h.kind === "host" && hostSegmentNodeId(h) === n.id) {
+              expandedHosts.delete(h.id);
+            }
+          }
+        } else {
+          expandedSegments.add(n.id);
+        }
+        return true;
+      }
+      if (n.kind === "host") {
+        if (expandedHosts.has(n.id)) expandedHosts.delete(n.id);
+        else expandedHosts.add(n.id);
+        return true;
+      }
+      return false;
+    }
+
+    function collapseAllExpand() {
+      expandedSegments.clear();
+      expandedHosts.clear();
+      applyVisibleFilter();
+    }
+
+    function expandAllHosts() {
+      for (const n of fullGraphNodes) {
+        if (n.kind === "segment" && segmentHasHosts(n.id)) {
+          expandedSegments.add(n.id);
+        }
+      }
+      applyVisibleFilter();
+    }
+
+    function loadEdgeOpacity() {
+      try {
+        const v = Number(localStorage.getItem("behemoth.edgeOpacity"));
+        if (Number.isFinite(v) && v >= 0 && v <= 1) edgeOpacity = v;
+      } catch (_) {}
+      const el = document.getElementById("edge-opacity");
+      if (el) el.value = String(Math.round(edgeOpacity * 100));
+    }
+
+    function setEdgeOpacityFromUi() {
+      const el = document.getElementById("edge-opacity");
+      const pct = el ? Number(el.value) : 40;
+      edgeOpacity = Math.max(0, Math.min(1, (Number.isFinite(pct) ? pct : 50) / 100));
+      try {
+        localStorage.setItem("behemoth.edgeOpacity", String(edgeOpacity));
+      } catch (_) {}
+      draw();
+    }
+
+    async function refreshVisible(fit) {
+      applyVisibleFilter();
+      await runLayout({ fit: !!fit });
+      setStatus(
+        `${nodes.length} visible / ${fullGraphNodes.length} · seg↑${expandedSegments.size} host↑${expandedHosts.size}`
+      );
+      draw();
+    }
+
+    function colorFor(n) {
+      const kind = typeof n === "string" ? n : n.kind;
+      if (kind === "host" && typeof n === "object" && openIssueCount(n) > 0) {
+        return cssVar("--selected");
+      }
+      if (kind === "segment") return cssVar("--seg");
+      if (kind === "host") return cssVar("--host");
+      if (kind === "vector") return cssVar("--vector");
+      if (kind === "phase") {
+        if (typeof n === "object" && n.meta && n.meta.current) return cssVar("--selected");
+        return "#8a4040";
+      }
+      if (kind === "approach") return "#c45c26";
+      if (kind === "finding") return "#b8860b";
+      if (kind === "technique") return "#6b4c9a";
+      if (kind === "tactic") return "#3d5a80";
+      if (kind === "port") return cssVar("--port");
+      return "#660000";
+    }
+
+    function extents(n) {
+      const r = radiusFor(n.kind);
+      return { left: r, right: r + LABEL_PAD * 0.55, top: r, bottom: r };
+    }
+
+    function canvasSize() {
+      return {
+        w: canvas.width / devicePixelRatio,
+        h: canvas.height / devicePixelRatio,
+      };
+    }
+
+    function applyViewTransform() {
+      const dpr = devicePixelRatio;
+      ctx.setTransform(
+        dpr * view.scale,
+        0,
+        0,
+        dpr * view.scale,
+        dpr * view.tx,
+        dpr * view.ty
+      );
+    }
+
+    function screenToWorld(sx, sy) {
+      return {
+        x: (sx - view.tx) / view.scale,
+        y: (sy - view.ty) / view.scale,
+      };
+    }
+
+    function clampScale(s) {
+      return Math.min(SCALE_MAX, Math.max(SCALE_MIN, s));
+    }
+
+    function zoomAt(screenX, screenY, factor) {
+      const before = screenToWorld(screenX, screenY);
+      view.scale = clampScale(view.scale * factor);
+      view.tx = screenX - before.x * view.scale;
+      view.ty = screenY - before.y * view.scale;
+      draw();
+    }
+
+    function fitView() {
+      const { w, h } = canvasSize();
+      if (!nodes.length || !positions.size) {
+        view = { scale: 1, tx: 0, ty: 0 };
+        draw();
+        return;
+      }
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const n of nodes) {
+        const p = positions.get(n.id);
+        if (!p) continue;
+        const e = extents(n);
+        minX = Math.min(minX, p.x - e.left);
+        minY = Math.min(minY, p.y - e.top);
+        maxX = Math.max(maxX, p.x + e.right);
+        maxY = Math.max(maxY, p.y + e.bottom);
+      }
+      if (!Number.isFinite(minX)) {
+        view = { scale: 1, tx: 0, ty: 0 };
+        draw();
+        return;
+      }
+      const pad = 48;
+      const bw = Math.max(maxX - minX, 1);
+      const bh = Math.max(maxY - minY, 1);
+      const scale = clampScale(Math.min((w - 2 * pad) / bw, (h - 2 * pad) / bh));
+      view.scale = scale;
+      view.tx = (w - bw * scale) / 2 - minX * scale;
+      view.ty = (h - bh * scale) / 2 - minY * scale;
+      draw();
+    }
+
+    function clampPos(n, p) {
+      // With camera, keep soft bounds only for manual layout; don't clamp hard in ELK world.
+      return p;
+    }
+
+    function setStatus(msg, isErr) {
+      const el = document.getElementById("status");
+      el.textContent = msg;
+      el.classList.toggle("err", !!isErr);
+    }
+
+    function escapeHtml(s) {
+      return String(s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderJsonValue(val, open) {
+      if (val === null) return `<span class="u">null</span>`;
+      const t = typeof val;
+      if (t === "string") return `<span class="s">"${escapeHtml(val)}"</span>`;
+      if (t === "number") return `<span class="n">${val}</span>`;
+      if (t === "boolean") return `<span class="b">${val}</span>`;
+      if (Array.isArray(val)) {
+        if (val.length === 0) return `<span class="u">[]</span>`;
+        const rows = val
+          .map((item, i) => {
+            const child = renderJsonValue(item, true);
+            return `<div class="row"><span class="n">${i}</span><span>:</span>${child}</div>`;
+          })
+          .join("");
+        return `<details ${open ? "open" : ""}><summary>array[${val.length}]</summary>${rows}</details>`;
+      }
+      if (t === "object") {
+        const keys = Object.keys(val);
+        if (keys.length === 0) return `<span class="u">{}</span>`;
+        const rows = keys
+          .map((k) => {
+            const child = renderJsonValue(val[k], true);
+            return `<div class="row"><span class="k">${escapeHtml(k)}</span><span>:</span>${child}</div>`;
+          })
+          .join("");
+        return `<details ${open ? "open" : ""}><summary>object{${keys.length}}</summary>${rows}</details>`;
+      }
+      return `<span class="u">${escapeHtml(String(val))}</span>`;
+    }
+
+    function renderJsonPanel(obj) {
+      return `<div class="json-view">${renderJsonValue(obj, true)}</div>`;
+    }
+
+    function fmtVal(v) {
+      if (v === null || v === undefined || v === "") return "—";
+      if (typeof v === "object") return JSON.stringify(v);
+      return String(v);
+    }
+
+    function fieldGrid(entries) {
+      const rows = entries
+        .map(
+          ([k, v]) =>
+            `<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(fmtVal(v))}</dd>`
+        )
+        .join("");
+      return `<dl class="field-grid">${rows}</dl>`;
+    }
+
+    function dataTable(headers, rows) {
+      if (!rows.length) {
+        return `<p class="empty-row">none</p>`;
+      }
+      const th = headers.map((h) => `<th>${escapeHtml(h)}</th>`).join("");
+      const body = rows
+        .map(
+          (r) =>
+            `<tr>${r.map((c) => `<td>${escapeHtml(fmtVal(c))}</td>`).join("")}</tr>`
+        )
+        .join("");
+      return `<table class="data-table"><thead><tr>${th}</tr></thead><tbody>${body}</tbody></table>`;
+    }
+
+    function section(title, inner) {
+      return `<section class="section"><h3>${escapeHtml(title)}</h3>${inner}</section>`;
+    }
+
+    function renderHostDetail(agg) {
+      const h = agg.host || {};
+      const summary = fieldGrid([
+        ["id", h.id],
+        ["hostname", h.hostname],
+        ["role", h.role],
+        ["status", h.status],
+        ["segment_id", h.segment_id],
+        ["external_key", h.external_key],
+        ["source", h.source],
+      ]);
+      const addrs = dataTable(
+        ["kind", "value", "source"],
+        (agg.addresses || []).map((a) => [a.kind, a.value, a.source])
+      );
+      const ports = dataTable(
+        ["proto", "port", "state", "service", "product"],
+        (agg.ports || []).map((p) => [p.proto, p.port, p.state, p.service, p.product])
+      );
+      const comps = dataTable(
+        ["kind", "name", "version", "source"],
+        (agg.components || []).map((c) => [c.kind, c.name, c.version, c.source])
+      );
+      return (
+        summary +
+        section("Addresses", addrs) +
+        section("Ports", ports) +
+        section("Components", comps) +
+        section("Open findings", findingsTable(agg.open_findings || [])) +
+        `<details class="raw-json"><summary>Raw JSON</summary>${renderJsonPanel(agg)}</details>`
+      );
+    }
+
+    function urlFilters() {
+      const p = new URLSearchParams(location.search);
+      return {
+        severity: (p.get("severity") || "").trim().toLowerCase(),
+        kind: (p.get("kind") || "").trim().toLowerCase(),
+        segment: (p.get("segment") || "").trim(),
+      };
+    }
+
+    function filterFindings(list) {
+      const f = urlFilters();
+      return (list || []).filter((row) => {
+        if (f.severity && String(row.severity || "").toLowerCase() !== f.severity) return false;
+        if (f.kind && String(row.kind || "").toLowerCase() !== f.kind) return false;
+        if (f.segment) {
+          const want = f.segment.startsWith("segment:")
+            ? f.segment
+            : `segment:${f.segment}`;
+          const hid = row.host_id;
+          if (hid == null) return false;
+          const hostNode = (fullGraphNodes || []).find(
+            (n) => n.id === `host:${hid}` || n.id === String(hid)
+          );
+          const segId =
+            hostNode && hostNode.meta && hostNode.meta.segment_id != null
+              ? `segment:${hostNode.meta.segment_id}`
+              : null;
+          if (segId !== want) return false;
+        }
+        return true;
+      });
+    }
+
+    function findingsTable(list) {
+      return dataTable(
+        [
+          "id",
+          "title",
+          "kind",
+          "sev",
+          "status",
+          "cve",
+          "cwe",
+          "host",
+          "port",
+          "tech",
+          "kc",
+          "component",
+          "remediation",
+          "fix_note",
+        ],
+        filterFindings(list).map((f) => [
+          f.id,
+          f.title,
+          f.kind,
+          f.severity,
+          f.status,
+          f.cve_id,
+          f.cwe_id,
+          f.host_id,
+          f.port_id,
+          f.technique_id,
+          f.kill_chain_phase_id,
+          f.component,
+          f.remediation,
+          f.fix_note,
+        ])
+      );
+    }
+
+    function planTrailHtml(plan, currentIdx) {
+      if (!Array.isArray(plan) || !plan.length) {
+        return `<p class="plan-trail empty-row">no plan</p>`;
+      }
+      const idx = Number(currentIdx) || 0;
+      const parts = plan.map((p, i) => {
+        const t = escapeHtml(p);
+        return i === idx
+          ? `<span class="plan-current">[${t}]</span>`
+          : `<span>${t}</span>`;
+      });
+      return `<p class="plan-trail">${parts.join('<span class="plan-sep">›</span>')}</p>`;
+    }
+
+    function planTrailText(plan, currentIdx) {
+      if (!Array.isArray(plan) || !plan.length) return "—";
+      const idx = Number(currentIdx) || 0;
+      return plan.map((p, i) => (i === idx ? `[${p}]` : p)).join(" › ");
+    }
+
+    function chipList(items, warn) {
+      const arr = items || [];
+      if (!arr.length) return `<p class="empty-row">none</p>`;
+      const cls = warn ? "chip warn" : "chip";
+      return `<div class="chip-list">${arr
+        .map((x) => `<span class="${cls}">${escapeHtml(fmtVal(x))}</span>`)
+        .join("")}</div>`;
+    }
+
+    function rawBlock(label, obj) {
+      return `<details class="raw-json"><summary>${escapeHtml(label)}</summary>${renderJsonPanel(obj)}</details>`;
+    }
+
+    function renderOrientation(o, handoff) {
+      const v = o.vector || {};
+      const eng = o.engagement || {};
+      const issues = o.issues || {};
+      const topo = o.topology || {};
+      const activeId = o.active_approach && o.active_approach.id;
+      const summary = fieldGrid([
+        ["engagement", `#${eng.id} — ${eng.name || ""}`],
+        ["vector", `#${v.id} — ${v.name || ""}`],
+        ["status", v.status],
+        ["focus_vector_id", o.focus_vector_id],
+        ["is_focus", o.is_focus],
+        ["objective", v.objective],
+        ["approach", v.active_approach_id],
+        ["phase_index", v.current_phase_index],
+        ["current_phase", o.current_phase],
+        ["next_phase", o.next_phase],
+      ]);
+      const approaches = dataTable(
+        ["id", "name", "status", "phase", "entries", "parent", "reason", "last"],
+        (o.approaches || []).map((a) => [
+          a.id === activeId ? `${a.id} ★` : a.id,
+          a.name,
+          a.status,
+          a.phase,
+          a.entry_count,
+          a.parent_approach_id,
+          a.reason,
+          a.last_summary,
+        ])
+      );
+      const ledger = dataTable(
+        ["id", "kind", "phase", "summary", "approach", "created"],
+        (o.recent_entries || []).map((e) => [
+          e.id,
+          e.kind,
+          e.phase,
+          e.summary,
+          e.approach_id,
+          e.created_at,
+        ])
+      );
+      const topoSum = fieldGrid([
+        ["hosts_observed", topo.hosts_observed],
+        ["hosts_compromised", topo.hosts_compromised],
+        ["ports_open", topo.ports_open],
+        ["footholds", (topo.footholds || []).length],
+        ["targets", (topo.targets || []).length],
+        ["unbound_findings", (topo.open_findings_unbound || []).length],
+      ]);
+      const footholds = dataTable(
+        ["id", "host", "kind"],
+        (topo.footholds || []).map((p) => [p.id, p.host_id, p.kind])
+      );
+      const targets = dataTable(
+        ["id", "host", "kind"],
+        (topo.targets || []).map((p) => [p.id, p.host_id, p.kind])
+      );
+      const issuesSum = fieldGrid([
+        ["open_by_kind", issues.open_by_kind],
+        ["without_remediation", (issues.open_without_remediation || []).length],
+        ["unbound", (issues.open_unbound || []).length],
+        ["recently_remediated", issues.recently_remediated],
+      ]);
+      const handoffHtml = handoff
+        ? fieldGrid([
+            ["vector_id", handoff.vector_id],
+            ["engagement_id", handoff.engagement_id],
+            ["objective", handoff.objective],
+            ["findings", (handoff.findings || []).length],
+          ]) +
+          section("Handoff findings", findingsTable(handoff.findings || [])) +
+          rawBlock("SOC handoff JSON", handoff)
+        : `<p class="empty-row">handoff unavailable</p>`;
+      return (
+        summary +
+        section("Plan", planTrailHtml(v.plan, v.current_phase_index)) +
+        section("Blockers", chipList(o.blockers, true)) +
+        section("RoE gaps", chipList(o.roe_gaps, true)) +
+        section("Issues", issuesSum) +
+        section("Findings without remediation", chipList(o.findings_without_remediation)) +
+        section("Approaches", approaches) +
+        section("Open findings", findingsTable(o.open_findings || [])) +
+        section("Recent ledger", ledger) +
+        section("Topology summary", topoSum) +
+        section("Footholds", footholds) +
+        section("Targets", targets) +
+        section("Scope warnings", chipList(topo.scope_warnings, true)) +
+        section("RoE", fieldGrid(Object.keys(o.roe || {}).map((k) => [k, (o.roe || {})[k]]))) +
+        section("SOC handoff", handoffHtml) +
+        rawBlock("Orientation JSON", o)
+      );
+    }
+
+    function renderOverview(eng, topo, findings) {
+      const identity = fieldGrid([
+        ["id", eng.id],
+        ["name", eng.name],
+        ["type", eng.type],
+        ["status", eng.status],
+        ["started_at", eng.started_at],
+        ["ended_at", eng.ended_at],
+        ["created_at", eng.created_at],
+      ]);
+      const segments = dataTable(
+        ["id", "name", "cidr", "vlan", "zone", "source"],
+        (topo.segments || []).map((s) => [
+          s.id,
+          s.name,
+          s.cidr,
+          s.vlan,
+          s.zone,
+          s.source,
+        ])
+      );
+      const hosts = dataTable(
+        ["id", "hostname", "role", "status", "segment", "source"],
+        (topo.hosts || []).map((h) => [
+          h.id,
+          h.hostname,
+          h.role,
+          h.status,
+          h.segment_id,
+          h.source,
+        ])
+      );
+      const links = dataTable(
+        ["id", "kind", "a", "b"],
+        (topo.links || []).map((l) => [
+          l.id,
+          l.kind,
+          `${l.endpoint_a_type}:${l.endpoint_a_id}`,
+          `${l.endpoint_b_type}:${l.endpoint_b_id}`,
+        ])
+      );
+      return (
+        identity +
+        section(
+          "Counts",
+          fieldGrid([
+            ["segments", (topo.segments || []).length],
+            ["hosts", (topo.hosts || []).length],
+            ["addresses", (topo.addresses || []).length],
+            ["ports", (topo.ports || []).length],
+            ["links", (topo.links || []).length],
+            ["components", (topo.components || []).length],
+            ["findings", (findings || []).length],
+          ])
+        ) +
+        section("RoE (roe_json)", fieldGrid(Object.keys(eng.roe_json || {}).map((k) => [k, eng.roe_json[k]]))) +
+        rawBlock("roe_json", eng.roe_json || {}) +
+        section("Scope (scope_json)", fieldGrid(Object.keys(eng.scope_json || {}).map((k) => [k, eng.scope_json[k]]))) +
+        rawBlock("scope_json", eng.scope_json || {}) +
+        section("Segments", segments) +
+        section("Hosts", hosts) +
+        section("Links", links) +
+        section("Findings", findingsTable(findings || [])) +
+        rawBlock("Engagement JSON", eng) +
+        rawBlock("Topology JSON", topo)
+      );
+    }
+
+    function renderNodeDetail(payload) {
+      const meta = payload.meta && typeof payload.meta === "object" ? payload.meta : {};
+      const entries = [
+        ["id", payload.id],
+        ["kind", payload.kind],
+        ["label", payload.label],
+        ...Object.keys(meta).map((k) => [k, meta[k]]),
+      ];
+      const scalar = [];
+      const tables = [];
+      for (const [k, v] of entries) {
+        if (Array.isArray(v) && v.length && typeof v[0] === "object") {
+          const keys = [...new Set(v.flatMap((row) => Object.keys(row || {})))].slice(0, 6);
+          tables.push(
+            section(
+              k,
+              dataTable(
+                keys,
+                v.map((row) => keys.map((kk) => (row || {})[kk]))
+              )
+            )
+          );
+        } else if (v && typeof v === "object" && !Array.isArray(v)) {
+          tables.push(
+            section(
+              k,
+              fieldGrid(Object.keys(v).map((kk) => [kk, v[kk]]))
+            )
+          );
+        } else {
+          scalar.push([k, v]);
+        }
+      }
+      return (
+        fieldGrid(scalar) +
+        tables.join("") +
+        `<details class="raw-json"><summary>Raw JSON</summary>${renderJsonPanel(payload)}</details>`
+      );
+    }
+
+    function clampAsideWidth(px) {
+      const max = Math.floor(window.innerWidth * 0.55);
+      return Math.max(260, Math.min(max, Math.round(px)));
+    }
+
+    function applyAsideWidth(px) {
+      const w = clampAsideWidth(px);
+      document.documentElement.style.setProperty("--aside-w", `${w}px`);
+      return w;
+    }
+
+    function initAsideResize() {
+      const saved = Number(localStorage.getItem("behemoth.asideWidth"));
+      applyAsideWidth(Number.isFinite(saved) && saved > 0 ? saved : 380);
+      const handle = document.getElementById("aside-resizer");
+      let dragging = false;
+      handle.addEventListener("pointerdown", (ev) => {
+        if (window.matchMedia("(max-width: 800px)").matches) return;
+        dragging = true;
+        handle.classList.add("active");
+        handle.setPointerCapture(ev.pointerId);
+        ev.preventDefault();
+      });
+      handle.addEventListener("pointermove", (ev) => {
+        if (!dragging) return;
+        const main = document.querySelector("main");
+        const rect = main.getBoundingClientRect();
+        const width = rect.right - ev.clientX;
+        applyAsideWidth(width);
+        resize();
+      });
+      function endDrag(ev) {
+        if (!dragging) return;
+        dragging = false;
+        handle.classList.remove("active");
+        try {
+          handle.releasePointerCapture(ev.pointerId);
+        } catch (_) {}
+        const cur = getComputedStyle(document.documentElement).getPropertyValue("--aside-w");
+        const px = parseInt(cur, 10);
+        if (Number.isFinite(px)) localStorage.setItem("behemoth.asideWidth", String(px));
+        resize();
+      }
+      handle.addEventListener("pointerup", endDrag);
+      handle.addEventListener("pointercancel", endDrag);
+    }
+
+    function resize() {
+      applyAsideWidth(
+        parseInt(getComputedStyle(document.documentElement).getPropertyValue("--aside-w"), 10) || 380
+      );
+      const wrap = document.getElementById("canvas-wrap");
+      const w = Math.max(1, wrap.clientWidth);
+      const h = Math.max(1, wrap.clientHeight);
+      const dpr = devicePixelRatio || 1;
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      draw();
+    }
+    window.addEventListener("resize", resize);
+
+    function parentSegmentId(hostId) {
+      for (const e of edges) {
+        if (e.kind === "contains" && e.to === hostId && e.from.startsWith("segment:")) {
+          return e.from;
+        }
+      }
+      return null;
+    }
+
+    function layoutManual() {
+      const { w, h } = canvasSize();
+      positions = new Map();
+      const segs = nodes.filter((n) => n.kind === "segment");
+      const hosts = nodes.filter((n) => n.kind === "host");
+      const ports = nodes.filter((n) => n.kind === "port");
+      const other = nodes.filter(
+        (n) => n.kind !== "segment" && n.kind !== "host" && n.kind !== "port"
+      );
+
+      const segGap = Math.max(160, (w - 2 * MARGIN) / Math.max(segs.length, 1));
+      segs.forEach((n, i) => {
+        positions.set(n.id, { x: MARGIN + 80 + i * segGap, y: MARGIN + 70 });
+      });
+
+      const bySeg = new Map();
+      const orphans = [];
+      for (const h of hosts) {
+        const sid = parentSegmentId(h.id);
+        if (sid) {
+          if (!bySeg.has(sid)) bySeg.set(sid, []);
+          bySeg.get(sid).push(h);
+        } else {
+          orphans.push(h);
+        }
+      }
+
+      for (const [sid, group] of bySeg) {
+        const sp = positions.get(sid) || { x: w / 2, y: 80 };
+        const spacing = Math.max(110, LABEL_PAD + 36);
+        const total = (group.length - 1) * spacing;
+        group.forEach((h, i) => {
+          positions.set(h.id, { x: sp.x - total / 2 + i * spacing, y: sp.y + 130 });
+        });
+      }
+
+      orphans.forEach((h, i) => {
+        positions.set(h.id, {
+          x: MARGIN + 100 + (i % 4) * 120,
+          y: MARGIN + 280 + Math.floor(i / 4) * 100,
+        });
+      });
+
+      for (const p of ports) {
+        const listen = edges.find((e) => e.kind === "listens" && e.to === p.id);
+        const hp = listen ? positions.get(listen.from) : null;
+        const base = hp || { x: w / 2, y: h / 2 };
+        const siblings = ports.filter((x) => {
+          const l = edges.find((e) => e.kind === "listens" && e.to === x.id);
+          return l && listen && l.from === listen.from;
+        });
+        const idx = siblings.indexOf(p);
+        positions.set(p.id, { x: base.x + idx * 70 - 20, y: base.y + 70 });
+      }
+
+      other.forEach((n, i) => {
+        positions.set(n.id, { x: w - MARGIN - 90, y: MARGIN + 80 + i * 90 });
+      });
+
+      separateCollisions(90);
+      softAttractContains(25);
+      separateCollisions(40);
+    }
+
+    function softAttractContains(iters) {
+      for (let t = 0; t < iters; t++) {
+        for (const e of edges) {
+          if (e.kind !== "contains") continue;
+          const a = positions.get(e.from);
+          const b = positions.get(e.to);
+          if (!a || !b) continue;
+          b.y += (a.y + 130 - b.y) * 0.08;
+          b.x += (a.x - b.x) * 0.02;
+        }
+      }
+    }
+
+    function separateCollisions(iters) {
+      for (let t = 0; t < iters; t++) {
+        for (let i = 0; i < nodes.length; i++) {
+          for (let j = i + 1; j < nodes.length; j++) {
+            const na = nodes[i];
+            const nb = nodes[j];
+            const a = positions.get(na.id);
+            const b = positions.get(nb.id);
+            if (!a || !b) continue;
+            const ea = extents(na);
+            const eb = extents(nb);
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const minX = ea.right + eb.left;
+            const minY = ea.bottom + eb.top;
+            const absX = Math.abs(dx) || 0.01;
+            const absY = Math.abs(dy) || 0.01;
+            const overlapX = minX - absX;
+            const overlapY = minY - absY;
+            if (overlapX > 0 && overlapY > 0) {
+              if (overlapX < overlapY) {
+                const push = (overlapX / 2) * (dx < 0 ? -1 : 1);
+                a.x -= push;
+                b.x += push;
+              } else {
+                const push = (overlapY / 2) * (dy < 0 ? -1 : 1);
+                a.y -= push;
+                b.y += push;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    function layoutDagre(rankDir) {
+      if (!hasDagre) throw new Error("dagre not loaded");
+      const g = new dagre.graphlib.Graph();
+      g.setGraph({ rankdir: rankDir, nodesep: 60, ranksep: 80, marginx: 20, marginy: 20 });
+      g.setDefaultEdgeLabel(() => ({}));
+      for (const n of nodes) {
+        const box = nodeBox(n);
+        g.setNode(n.id, { width: box.width, height: box.height });
+      }
+      for (const e of layoutEdges()) {
+        g.setEdge(e.from, e.to);
+      }
+      dagre.layout(g);
+      positions = new Map();
+      for (const n of nodes) {
+        const p = g.node(n.id);
+        if (!p) continue;
+        positions.set(n.id, { x: p.x, y: p.y });
+      }
+    }
+
+    function layoutKlay(direction) {
+      if (!klayApi || typeof klayApi.layout !== "function") {
+        return Promise.reject(new Error("klay not loaded"));
+      }
+      const isHorizontal = direction === "RIGHT";
+      const children = nodes.map((n) => {
+        const box = nodeBox(n);
+        return { id: n.id, width: box.width, height: box.height };
+      });
+      const kEdges = layoutEdges().map((e) => ({
+        id: e.id,
+        source: e.from,
+        target: e.to,
+      }));
+      const graph = { id: "root", children, edges: kEdges };
+      const options = {
+        "de.cau.cs.kieler.direction": direction,
+        "de.cau.cs.kieler.edgeRouting": "POLYLINE",
+        "de.cau.cs.kieler.klay.layered.nodeLayering": "NETWORK_SIMPLEX",
+        "de.cau.cs.kieler.klay.layered.nodePlace": "BRANDES_KOEPF",
+        "de.cau.cs.kieler.separateConnComp": true,
+        "de.cau.cs.kieler.spacing": isHorizontal ? 52 : 40,
+        "de.cau.cs.kieler.klay.layered.inLayerSpacingFactor": isHorizontal ? 1.15 : 1.0,
+        "de.cau.cs.kieler.klay.layered.thoroughness": 8,
+      };
+      return new Promise((resolve, reject) => {
+        try {
+          klayApi.layout({
+            graph,
+            options,
+            success() {
+              positions = new Map();
+              for (const c of graph.children || []) {
+                positions.set(c.id, {
+                  x: (c.x || 0) + (c.width || 0) / 2,
+                  y: (c.y || 0) + (c.height || 0) / 2,
+                });
+              }
+              resolve();
+            },
+            error(err) {
+              reject(err || new Error("klay layout failed"));
+            },
+          });
+        } catch (err) {
+          reject(err);
+        }
+      });
+    }
+
+    async function layoutElk(direction) {
+      if (!elk) throw new Error("ELK not loaded");
+      const children = nodes.map((n) => {
+        const box = nodeBox(n);
+        return { id: n.id, width: box.width, height: box.height };
+      });
+      const elkEdges = layoutEdges().map((e) => ({
+        id: e.id,
+        sources: [e.from],
+        targets: [e.to],
+      }));
+      const graph = {
+        id: "root",
+        layoutOptions: {
+          "elk.algorithm": "layered",
+          "elk.direction": direction,
+          "elk.aspectRatio": "1.5",
+          "elk.layered.nodePlacement.strategy": "BRANDES_KOEPF",
+          "elk.spacing.nodeNode": "50",
+          "elk.layered.spacing.nodeNodeBetweenLayers": "80",
+          "elk.spacing.edgeNode": "25",
+          "elk.layered.crossingMinimization.strategy": "LAYER_SWEEP",
+          "elk.layered.nodePlacement.bk.fixedAlignment": "BALANCED",
+        },
+        children,
+        edges: elkEdges,
+      };
+      const laid = await elk.layout(graph);
+      positions = new Map();
+      for (const c of laid.children || []) {
+        positions.set(c.id, {
+          x: (c.x || 0) + (c.width || 0) / 2,
+          y: (c.y || 0) + (c.height || 0) / 2,
+        });
+      }
+    }
+
+    async function runLayout(opts) {
+      const doFit = !opts || opts.fit !== false;
+      const mode = document.getElementById("layout").value;
+      const seq = ++layoutSeq;
+      if (!nodes.length) {
+        positions = new Map();
+        draw();
+        return;
+      }
+      if (mode === "manual") {
+        layoutManual();
+        if (seq !== layoutSeq) return;
+        if (doFit) fitView();
+        else draw();
+        return;
+      }
+      setStatus("laying out…");
+      try {
+        if (mode.startsWith("dagre_")) {
+          layoutDagre(mode.endsWith("_lr") ? "LR" : "TB");
+        } else if (mode.startsWith("klay_")) {
+          await layoutKlay(mode.endsWith("_lr") ? "RIGHT" : "DOWN");
+        } else if (mode.startsWith("elk_")) {
+          await layoutElk(mode.endsWith("_lr") ? "RIGHT" : "DOWN");
+        } else {
+          throw new Error(`unknown layout ${mode}`);
+        }
+        if (seq !== layoutSeq) return;
+        if (doFit) fitView();
+        else draw();
+      } catch (e) {
+        if (seq !== layoutSeq) return;
+        console.error(e);
+        setStatus(`${mode} failed — manual`, true);
+        layoutManual();
+        if (doFit) fitView();
+        else draw();
+      }
+    }
+
+    function worldToScreen(wx, wy) {
+      return { x: wx * view.scale + view.tx, y: wy * view.scale + view.ty };
+    }
+
+    function kindLabelPriority(kind) {
+      if (kind === "segment") return 0;
+      if (kind === "host") return 1;
+      if (kind === "vector") return 2;
+      if (kind === "port") return 3;
+      return 4;
+    }
+
+    function rectsOverlap(a, b) {
+      return !(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y);
+    }
+
+    function labelFits(taken, box) {
+      for (const t of taken) {
+        if (rectsOverlap(t, box)) return false;
+      }
+      return true;
+    }
+
+    function draw() {
+      const { w, h } = canvasSize();
+      ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+      ctx.fillStyle = cssVar("--canvas");
+      ctx.fillRect(0, 0, w, h);
+      applyViewTransform();
+
+      const showNodeLabels = view.scale >= LABEL_MIN_SCALE;
+      const showEdgeLabels = view.scale >= EDGE_LABEL_MIN_SCALE;
+      const showBadgeText = view.scale >= BADGE_TEXT_MIN_SCALE;
+      const taken = [];
+
+      ctx.save();
+      ctx.globalAlpha = edgeOpacity;
+      for (const e of edges) {
+        if (e.kind === "addressed") continue;
+        const a = positions.get(e.from);
+        const b = positions.get(e.to);
+        if (!a || !b) continue;
+        const touchesVector =
+          nodeKindById(e.from) === "vector" || nodeKindById(e.to) === "vector";
+        ctx.strokeStyle = touchesVector ? cssVar("--vector-edge") : cssVar("--edge");
+        ctx.lineWidth = (touchesVector ? 2.2 : 1.4) / view.scale;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      for (const n of nodes) {
+        const p = positions.get(n.id);
+        if (!p) continue;
+        const r = radiusFor(n.kind);
+        const isVec = n.kind === "vector";
+        if (isVec) {
+          pathDiamond(p.x, p.y, r);
+        } else {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        }
+        ctx.fillStyle = colorFor(n);
+        ctx.fill();
+        if (isVec) {
+          ctx.strokeStyle = cssVar("--vector-ring");
+          ctx.lineWidth = 2.5 / view.scale;
+          ctx.stroke();
+        }
+        if (!isVec && isExpandable(n)) {
+          const badge = expandBadgeGeom(p, r);
+          ctx.beginPath();
+          ctx.arc(badge.x, badge.y, badge.r, 0, Math.PI * 2);
+          ctx.fillStyle = cssVar("--panel");
+          ctx.fill();
+          ctx.strokeStyle = isExpanded(n) ? cssVar("--accent") : cssVar("--muted");
+          ctx.lineWidth = 1.4 / view.scale;
+          ctx.stroke();
+          ctx.fillStyle = isExpanded(n) ? cssVar("--accent") : cssVar("--text");
+          ctx.font = `bold ${11 / view.scale}px sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(isExpanded(n) ? "−" : "+", badge.x, badge.y + 0.5 / view.scale);
+          ctx.textAlign = "start";
+          ctx.textBaseline = "alphabetic";
+        }
+        if (selected && selected.id === n.id) {
+          if (isVec) pathDiamond(p.x, p.y, r + 3);
+          else {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+          }
+          ctx.strokeStyle = cssVar("--selected");
+          ctx.lineWidth = 2.5 / view.scale;
+          ctx.stroke();
+        }
+        const issues = openIssueCount(n);
+        if (issues > 0) {
+          const bx = p.x + r - 2;
+          const by = p.y - r + 2;
+          ctx.beginPath();
+          ctx.arc(bx, by, 8, 0, Math.PI * 2);
+          ctx.fillStyle = cssVar("--accent");
+          ctx.fill();
+          if (showBadgeText) {
+            ctx.fillStyle = cssVar("--badge-fg");
+            ctx.font = `bold ${10 / view.scale}px sans-serif`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(String(Math.min(issues, 99)), bx, by + 0.5);
+            ctx.textAlign = "start";
+            ctx.textBaseline = "alphabetic";
+          }
+        }
+      }
+
+      const labelCandidates = nodes
+        .filter((n) => positions.has(n.id))
+        .slice()
+        .sort((a, b) => {
+          const aSel = selected && selected.id === a.id ? 0 : 1;
+          const bSel = selected && selected.id === b.id ? 0 : 1;
+          if (aSel !== bSel) return aSel - bSel;
+          return kindLabelPriority(a.kind) - kindLabelPriority(b.kind);
+        });
+
+      const fontPx = 12 / view.scale;
+      ctx.font = `${fontPx}px sans-serif`;
+      ctx.fillStyle = cssVar("--text");
+      ctx.textAlign = "start";
+      ctx.textBaseline = "alphabetic";
+
+      for (const n of labelCandidates) {
+        const isSel = selected && selected.id === n.id;
+        if (!showNodeLabels && !isSel) continue;
+        const p = positions.get(n.id);
+        const r = radiusFor(n.kind);
+        const text = n.label.slice(0, 18);
+        const wx = p.x + r + 6;
+        const wy = p.y + 4;
+        const tw = ctx.measureText(text).width;
+        const screen = worldToScreen(wx, wy);
+        const box = {
+          x: screen.x,
+          y: screen.y - 12,
+          w: tw * view.scale,
+          h: 14,
+        };
+        if (!isSel && !labelFits(taken, box)) continue;
+        if (isSel) {
+          // Selected always wins — reserve its box even if overlapping.
+          taken.push(box);
+        } else {
+          taken.push(box);
+        }
+        ctx.fillText(text, wx, wy);
+      }
+
+      if (showEdgeLabels && edgeOpacity > 0.05) {
+        const edgeFontPx = 11 / view.scale;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, edgeOpacity + 0.25);
+        ctx.font = `${edgeFontPx}px sans-serif`;
+        ctx.fillStyle = cssVar("--edge-label");
+        for (const e of edges) {
+          if (e.kind === "addressed" || !e.label) continue;
+          const a = positions.get(e.from);
+          const b = positions.get(e.to);
+          if (!a || !b) continue;
+          const wx = (a.x + b.x) / 2;
+          const wy = (a.y + b.y) / 2 - 4 / view.scale;
+          const tw = ctx.measureText(e.label).width;
+          const screen = worldToScreen(wx, wy);
+          const box = {
+            x: screen.x - (tw * view.scale) / 2,
+            y: screen.y - 11,
+            w: tw * view.scale,
+            h: 13,
+          };
+          if (!labelFits(taken, box)) continue;
+          taken.push(box);
+          ctx.fillText(e.label, wx, wy);
+        }
+        ctx.restore();
+      }
+    }
+
+    function expandBadgeGeom(p, r) {
+      const br = 8 / view.scale;
+      return {
+        x: p.x + r * 0.72,
+        y: p.y + r * 0.72,
+        r: br,
+      };
+    }
+
+    function hitExpandBadge(wx, wy) {
+      for (let i = nodes.length - 1; i >= 0; i--) {
+        const n = nodes[i];
+        if (n.kind === "vector" || !isExpandable(n)) continue;
+        const p = positions.get(n.id);
+        if (!p) continue;
+        const badge = expandBadgeGeom(p, radiusFor(n.kind));
+        if ((wx - badge.x) ** 2 + (wy - badge.y) ** 2 <= badge.r * badge.r) {
+          return n;
+        }
+      }
+      return null;
+    }
+
+    function hitTest(wx, wy) {
+      const badgeHit = hitExpandBadge(wx, wy);
+      if (badgeHit) return badgeHit;
+      for (let i = nodes.length - 1; i >= 0; i--) {
+        const n = nodes[i];
+        const p = positions.get(n.id);
+        if (!p) continue;
+        const r = radiusFor(n.kind);
+        if (n.kind === "vector") {
+          if (hitDiamond(wx, wy, p.x, p.y, r)) return n;
+        } else if ((wx - p.x) ** 2 + (wy - p.y) ** 2 <= r * r) {
+          return n;
+        }
+      }
+      return null;
+    }
+
+    function syncThemeToggleLabel() {
+      const theme = document.documentElement.getAttribute("data-theme") || "dark";
+      const btn = document.getElementById("theme-toggle");
+      if (btn) btn.textContent = theme === "light" ? "Theme: Light" : "Theme: Dark";
+    }
+
+    function setTheme(theme) {
+      const t = theme === "light" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", t);
+      try {
+        localStorage.setItem("behemoth.theme", t);
+      } catch (_) {}
+      syncThemeToggleLabel();
+      draw();
+    }
+
+    function pointerScreen(ev) {
+      const rect = canvas.getBoundingClientRect();
+      return { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
+    }
+
+    let topologyCache = null;
+    let asideSeq = 0;
+
+    async function ensureTopologyCache() {
+      const eng = document.getElementById("eng").value;
+      if (!eng) return null;
+      if (topologyCache && String(topologyCache.engagement_id) === String(eng)) {
+        return topologyCache;
+      }
+      const res = await fetch(`/engagements/${eng}/topology`);
+      if (!res.ok) throw new Error(`topology ${res.status}`);
+      topologyCache = await res.json();
+      return topologyCache;
+    }
+
+    function setAside(title, html) {
+      const t = document.getElementById("detail-title");
+      const detail = document.getElementById("detail");
+      t.textContent = title;
+      detail.className = "";
+      detail.innerHTML = html;
+      // Aside content must not grow the grid row / canvas bitmap.
+      requestAnimationFrame(() => resize());
+    }
+
+    async function showOverviewAside() {
+      const seq = ++asideSeq;
+      const engId = document.getElementById("eng").value;
+      if (!engId) {
+        setAside("Engagement", `<div class="hint">No engagement</div>`);
+        return;
+      }
+      setAside("Engagement overview", `<div class="hint">Loading overview…</div>`);
+      try {
+        const [engRes, topoRes, findRes] = await Promise.all([
+          fetch(`/engagements/${engId}`),
+          fetch(`/engagements/${engId}/topology`),
+          fetch(`/engagements/${engId}/findings`),
+        ]);
+        if (seq !== asideSeq) return;
+        if (!engRes.ok) throw new Error(`engagement ${engRes.status}`);
+        if (!topoRes.ok) throw new Error(`topology ${topoRes.status}`);
+        if (!findRes.ok) throw new Error(`findings ${findRes.status}`);
+        const eng = await engRes.json();
+        const topo = await topoRes.json();
+        const findings = await findRes.json();
+        topologyCache = topo;
+        if (seq !== asideSeq) return;
+        setAside(`Engagement #${eng.id}`, renderOverview(eng, topo, findings));
+      } catch (e) {
+        if (seq !== asideSeq) return;
+        setAside("Overview error", `<div class="hint">${escapeHtml(String(e))}</div>`);
+      }
+    }
+
+    async function showVectorAside(vecId) {
+      const seq = ++asideSeq;
+      setAside(`Vector #${vecId}`, `<div class="hint">Loading orientation…</div>`);
+      try {
+        const [oRes, hRes] = await Promise.all([
+          fetch(`/vectors/${vecId}/orientation`),
+          fetch(`/vectors/${vecId}/soc-handoff`),
+        ]);
+        if (seq !== asideSeq) return;
+        if (!oRes.ok) throw new Error(`orientation ${oRes.status}`);
+        const o = await oRes.json();
+        let handoff = null;
+        if (hRes.ok) handoff = await hRes.json();
+        if (seq !== asideSeq) return;
+        const name = (o.vector && o.vector.name) || vecId;
+        setAside(`Vector #${vecId} — ${name}`, renderOrientation(o, handoff));
+      } catch (e) {
+        if (seq !== asideSeq) return;
+        setAside("Vector error", `<div class="hint">${escapeHtml(String(e))}</div>`);
+      }
+    }
+
+    async function refreshAside() {
+      if (selected) {
+        await showDetail(selected);
+        return;
+      }
+      const vec = document.getElementById("vec").value;
+      if (vec) await showVectorAside(vec);
+      else await showOverviewAside();
+    }
+
+    async function showDetail(n) {
+      const title = document.getElementById("detail-title");
+      const detail = document.getElementById("detail");
+      detail.className = "";
+      if (!n) {
+        await refreshAside();
+        return;
+      }
+      const seq = ++asideSeq;
+      title.textContent = n.label;
+      let meta = n.meta;
+      if (typeof meta === "string") {
+        try {
+          meta = JSON.parse(meta);
+        } catch (_) {
+          /* keep string */
+        }
+      }
+      if (n.kind === "vector" && n.id.startsWith("vector:")) {
+        await showVectorAside(n.id.slice(7));
+        return;
+      }
+      if (n.kind === "host" && n.id.startsWith("host:")) {
+        const hid = n.id.slice(5);
+        detail.innerHTML = `<div class="hint">Loading host ${hid}…</div>`;
+        requestAnimationFrame(() => resize());
+        try {
+          const res = await fetch(`/hosts/${hid}`);
+          if (seq !== asideSeq) return;
+          if (selected && selected.id !== n.id) return;
+          if (res.ok) {
+            detail.innerHTML = renderHostDetail(await res.json());
+          } else {
+            detail.innerHTML = `<div class="hint">host fetch ${res.status}</div>`;
+          }
+          requestAnimationFrame(() => resize());
+        } catch (e) {
+          if (seq !== asideSeq) return;
+          detail.innerHTML = `<div class="hint">${escapeHtml(String(e))}</div>`;
+          requestAnimationFrame(() => resize());
+        }
+        return;
+      }
+      if (n.kind === "segment" && n.id.startsWith("segment:")) {
+        const sid = n.id.slice(8);
+        detail.innerHTML = `<div class="hint">Loading segment ${sid}…</div>`;
+        try {
+          const topo = await ensureTopologyCache();
+          if (seq !== asideSeq) return;
+          const seg = (topo.segments || []).find((s) => String(s.id) === String(sid));
+          const hosts = (topo.hosts || []).filter((h) => String(h.segment_id) === String(sid));
+          if (!seg) {
+            detail.innerHTML = renderNodeDetail({
+              id: n.id,
+              kind: n.kind,
+              label: n.label,
+              meta: meta ?? null,
+            });
+            return;
+          }
+          title.textContent = seg.name || n.label;
+          detail.innerHTML =
+            fieldGrid([
+              ["id", seg.id],
+              ["name", seg.name],
+              ["cidr", seg.cidr],
+              ["vlan", seg.vlan],
+              ["zone", seg.zone],
+              ["external_key", seg.external_key],
+              ["source", seg.source],
+            ]) +
+            section(
+              "Hosts in segment",
+              dataTable(
+                ["id", "hostname", "role", "status"],
+                hosts.map((h) => [h.id, h.hostname, h.role, h.status])
+              )
+            ) +
+            rawBlock("Segment JSON", seg);
+          requestAnimationFrame(() => resize());
+        } catch (e) {
+          if (seq !== asideSeq) return;
+          detail.innerHTML = `<div class="hint">${escapeHtml(String(e))}</div>`;
+          requestAnimationFrame(() => resize());
+        }
+        return;
+      }
+      detail.innerHTML = renderNodeDetail({
+        id: n.id,
+        kind: n.kind,
+        label: n.label,
+        meta: meta ?? null,
+      });
+      requestAnimationFrame(() => resize());
+    }
+
+    canvas.addEventListener("wheel", (ev) => {
+      ev.preventDefault();
+      const { x, y } = pointerScreen(ev);
+      const factor = ev.deltaY < 0 ? 1.12 : 1 / 1.12;
+      zoomAt(x, y, factor);
+    }, { passive: false });
+
+    canvas.addEventListener("pointerdown", (ev) => {
+      const screen = pointerScreen(ev);
+      const world = screenToWorld(screen.x, screen.y);
+      expandClickId = null;
+      moved = false;
+      dragStart = { x: screen.x, y: screen.y };
+
+      const expandN = hitExpandBadge(world.x, world.y);
+      if (expandN && ev.button === 0 && !ev.altKey) {
+        expandClickId = expandN.id;
+        dragId = null;
+        panning = false;
+        selected = expandN;
+        showDetail(expandN);
+        canvas.setPointerCapture(ev.pointerId);
+        draw();
+        return;
+      }
+
+      const n = hitTest(world.x, world.y);
+      if (!n || ev.button === 1 || ev.altKey) {
+        panning = true;
+        panStart = { x: screen.x, y: screen.y, tx: view.tx, ty: view.ty };
+        dragId = null;
+        if (!n) {
+          selected = null;
+          showDetail(null);
+          draw();
+        }
+        canvas.setPointerCapture(ev.pointerId);
+        canvas.classList.add("dragging");
+        return;
+      }
+
+      const p = positions.get(n.id);
+      dragId = n.id;
+      panning = false;
+      dragOffset = { x: world.x - p.x, y: world.y - p.y };
+      canvas.setPointerCapture(ev.pointerId);
+      canvas.classList.add("dragging");
+      selected = n;
+      showDetail(n);
+      draw();
+    });
+
+    canvas.addEventListener("pointermove", (ev) => {
+      const screen = pointerScreen(ev);
+      if (panning) {
+        if (Math.hypot(screen.x - dragStart.x, screen.y - dragStart.y) > 3) moved = true;
+        view.tx = panStart.tx + (screen.x - panStart.x);
+        view.ty = panStart.ty + (screen.y - panStart.y);
+        draw();
+        return;
+      }
+      if (!dragId) return;
+      const world = screenToWorld(screen.x, screen.y);
+      if (Math.hypot(screen.x - dragStart.x, screen.y - dragStart.y) > 3) moved = true;
+      const p = positions.get(dragId);
+      if (!p) return;
+      p.x = world.x - dragOffset.x;
+      p.y = world.y - dragOffset.y;
+      draw();
+    });
+
+    function endPointer(ev) {
+      const badgeId = expandClickId;
+      const wasMoved = moved;
+      if (dragId || panning || expandClickId) {
+        try {
+          canvas.releasePointerCapture(ev.pointerId);
+        } catch (_) {}
+      }
+      canvas.classList.remove("dragging");
+      dragId = null;
+      panning = false;
+      expandClickId = null;
+
+      if (badgeId && !wasMoved) {
+        const n =
+          nodes.find((x) => x.id === badgeId) ||
+          fullGraphNodes.find((x) => x.id === badgeId);
+        if (n && toggleExpand(n)) {
+          refreshVisible(false).then(() => {
+            selected = nodes.find((x) => x.id === n.id) || n;
+            showDetail(selected);
+          });
+          return;
+        }
+      }
+      draw();
+    }
+
+    canvas.addEventListener("pointerup", endPointer);
+    canvas.addEventListener("pointercancel", endPointer);
+
+    document.getElementById("zoom-in").addEventListener("click", () => {
+      const { w, h } = canvasSize();
+      zoomAt(w / 2, h / 2, 1.2);
+    });
+    document.getElementById("zoom-out").addEventListener("click", () => {
+      const { w, h } = canvasSize();
+      zoomAt(w / 2, h / 2, 1 / 1.2);
+    });
+    document.getElementById("zoom-fit").addEventListener("click", () => fitView());
+
+    let vectorsCache = [];
+    let canvasMode = "topology"; // topology | attack
+
+    function engagementIdFromPath() {
+      const m = location.pathname.match(/\/ui\/e\/(\d+)\/?$/);
+      return m ? m[1] : "";
+    }
+
+    function setCanvasMode(mode, opts) {
+      const next = mode === "attack" ? "attack" : "topology";
+      canvasMode = next;
+      document.body.classList.toggle("canvas-mode-attack", next === "attack");
+      document.querySelectorAll("#canvas-mode button").forEach((btn) => {
+        btn.classList.toggle("active", btn.getAttribute("data-mode") === next);
+      });
+      if (!opts || opts.reload !== false) scheduleLoad();
+    }
+
+    function syncUrl() {
+      const vec = document.getElementById("vec").value;
+      const params = new URLSearchParams(location.search);
+      if (vec) params.set("vec", vec);
+      else params.delete("vec");
+      if (canvasMode === "attack") params.set("mode", "attack");
+      else params.delete("mode");
+      // preserve severity/kind/segment filters from current URL
+      const qs = params.toString();
+      history.replaceState(null, "", qs ? `${location.pathname}?${qs}` : location.pathname);
+    }
+
+    function vectorBadgeHtml(v) {
+      if (!v) return "";
+      if (v.is_focus) return `<span class="badge focus">focus</span>`;
+      if (v.status === "shelved") return `<span class="badge shelved">shelved</span>`;
+      if (v.status === "completed") return `<span class="badge completed">completed</span>`;
+      return "";
+    }
+
+    function closePickers(except) {
+      document.querySelectorAll(".picker.open").forEach((el) => {
+        if (el !== except) el.classList.remove("open");
+      });
+    }
+
+    function vectorPhase(v) {
+      if (!v || !Array.isArray(v.plan) || !v.plan.length) return "—";
+      const idx = Number(v.current_phase_index) || 0;
+      return v.plan[idx] || "—";
+    }
+
+    function setEngTitle(text, isErr) {
+      const el = document.getElementById("eng-title");
+      el.textContent = text;
+      el.style.color = isErr ? "var(--accent)" : "";
+    }
+
+    function updateVecTrigger() {
+      const id = document.getElementById("vec").value;
+      const v = vectorsCache.find((x) => String(x.id) === String(id));
+      const title = document.querySelector("#vec-trigger .ptitle");
+      const meta = document.querySelector("#vec-trigger .pmeta");
+      if (!id || !v) {
+        title.textContent = "— none —";
+        meta.textContent = "";
+        return;
+      }
+      title.innerHTML = `#${v.id} — ${escapeHtml(v.name)}${vectorBadgeHtml(v)}`;
+      meta.textContent = `${v.status || "—"} · ${planTrailText(v.plan, v.current_phase_index)}`;
+    }
+
+    function renderVecPop() {
+      const pop = document.getElementById("vec-pop");
+      const cur = document.getElementById("vec").value;
+      const noneActive = !cur ? " active" : "";
+      let html = `<button type="button" class="pick-card${noneActive}" data-id="">
+        <div class="cname">— none —</div>
+        <div class="crow"><span>engagement overview</span></div>
+      </button>`;
+      html += vectorsCache
+        .map((v) => {
+          const active = String(v.id) === String(cur) ? " active" : "";
+          return `<button type="button" class="pick-card${active}" data-id="${v.id}">
+            <div class="cname">${escapeHtml(v.name)}${vectorBadgeHtml(v)}</div>
+            <div class="crow"><span>#<b>${v.id}</b></span><span>status <b>${escapeHtml(v.status || "—")}</b></span></div>
+            <div class="crow"><span>${escapeHtml(planTrailText(v.plan, v.current_phase_index))}</span></div>
+            <div class="crow"><span>${escapeHtml(v.objective || "—")}</span></div>
+          </button>`;
+        })
+        .join("");
+      pop.innerHTML = html;
+      pop.querySelectorAll(".pick-card[data-id]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.getElementById("vec").value = btn.getAttribute("data-id") || "";
+          closePickers();
+          updateVecTrigger();
+          renderVecPop();
+          selected = null;
+          scheduleLoad();
+          refreshAside();
+        });
+      });
+    }
+
+    async function loadEngagement(engId) {
+      document.getElementById("eng").value = engId || "";
+      if (!engId) {
+        setEngTitle("Missing engagement id", true);
+        document.title = "Behemoth";
+        return false;
+      }
+      const res = await fetch(`/engagements/${engId}`);
+      if (res.status === 404) {
+        setEngTitle(`Engagement #${engId} not found — back to Engagements`, true);
+        document.getElementById("eng-title").innerHTML =
+          `Engagement #${escapeHtml(engId)} not found — <a class="back-link" href="/ui">Engagements</a>`;
+        document.title = "Behemoth";
+        document.getElementById("eng").value = "";
+        return false;
+      }
+      if (!res.ok) throw new Error(`engagement ${res.status}`);
+      const e = await res.json();
+      setEngTitle(`#${e.id} — ${e.name} · ${e.type || "—"} · ${e.status || "—"}`);
+      document.title = `Behemoth — ${e.name}`;
+      return true;
+    }
+
+    async function loadVectors(preferVec) {
+      const eng = document.getElementById("eng").value;
+      vectorsCache = [];
+      document.getElementById("vec").value = "";
+      if (!eng) {
+        updateVecTrigger();
+        renderVecPop();
+        return;
+      }
+      const res = await fetch(`/engagements/${eng}/vectors`);
+      if (!res.ok) throw new Error(`vectors ${res.status}`);
+      const list = await res.json();
+      list.sort((a, b) => b.id - a.id);
+      vectorsCache = list;
+      if (preferVec && list.some((v) => String(v.id) === String(preferVec))) {
+        document.getElementById("vec").value = String(preferVec);
+      }
+      updateVecTrigger();
+      renderVecPop();
+    }
+
+    async function loadGraph() {
+      const seq = ++loadSeq;
+      const eng = document.getElementById("eng").value;
+      const vec = document.getElementById("vec").value;
+      syncUrl();
+      if (!eng) {
+        setStatus("invalid engagement", true);
+        return;
+      }
+      setStatus("loading…");
+      let url;
+      if (canvasMode === "attack") {
+        if (!vec) {
+          setStatus("Attack path needs a vector — pick one", true);
+          fullGraphNodes = [];
+          fullGraphEdges = [];
+          nodes = [];
+          edges = [];
+          selected = null;
+          draw();
+          document.getElementById("detail-title").textContent = "Attack path";
+          document.getElementById("detail").innerHTML =
+            `<div class="hint">Select a vector (prefer <b>focus</b>) to load MITRE / approach graph. API: <code>/vectors/{id}/attack-graph</code></div>`;
+          return;
+        }
+        url = `/vectors/${vec}/attack-graph?format=json`;
+      } else {
+        // Always fetch full topology; expand/collapse is client-side.
+        url = `/engagements/${eng}/graph?format=json&collapse_ports=false`;
+        if (vec) url += `&vector_id=${vec}`;
+      }
+      try {
+        const res = await fetch(url);
+        if (seq !== loadSeq) return;
+        if (!res.ok) {
+          const body = await res.text();
+          setStatus(`error ${res.status}`, true);
+          document.getElementById("detail-title").textContent = "Error";
+          const detail = document.getElementById("detail");
+          detail.className = "";
+          let parsed = body;
+          try {
+            parsed = JSON.parse(body);
+          } catch (_) {}
+          detail.innerHTML =
+            typeof parsed === "object"
+              ? renderNodeDetail({ id: "error", kind: "error", label: "Error", meta: parsed })
+              : `<div class="hint">${escapeHtml(body)}</div>`;
+          return;
+        }
+        const data = await res.json();
+        if (seq !== loadSeq) return;
+        fullGraphNodes = data.nodes || [];
+        fullGraphEdges = data.edges || [];
+        expandedSegments.clear();
+        expandedHosts.clear();
+        selected = null;
+        applyVisibleFilter();
+        await runLayout({ fit: true });
+        if (seq !== loadSeq) return;
+        await refreshAside();
+        if (canvasMode === "attack") {
+          setStatus(`attack-graph · ${nodes.length} nodes · vec ${vec}`);
+        } else {
+          setStatus(
+            `${nodes.length} visible / ${fullGraphNodes.length} · click segment/host to expand`
+          );
+        }
+      } catch (e) {
+        if (seq !== loadSeq) return;
+        setStatus("fetch failed", true);
+        document.getElementById("detail").textContent = String(e);
+      }
+    }
+
+    let debounceTimer = null;
+    function scheduleLoad() {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(loadGraph, 200);
+    }
+
+    document.getElementById("vec-trigger").addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const box = document.getElementById("vec-picker");
+      const open = box.classList.contains("open");
+      closePickers();
+      if (!open) {
+        box.classList.add("open");
+        renderVecPop();
+      }
+    });
+    document.addEventListener("click", () => closePickers());
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape") closePickers();
+    });
+    document.querySelectorAll(".picker-pop").forEach((pop) => {
+      pop.addEventListener("click", (ev) => ev.stopPropagation());
+    });
+
+    document.getElementById("edge-opacity").addEventListener("input", setEdgeOpacityFromUi);
+    document.getElementById("collapse-all").addEventListener("click", () => {
+      collapseAllExpand();
+      refreshVisible(true);
+      refreshAside();
+    });
+    document.getElementById("expand-hosts").addEventListener("click", () => {
+      expandAllHosts();
+      refreshVisible(true);
+    });
+    document.getElementById("layout").addEventListener("change", () => {
+      if (nodes.length) runLayout({ fit: true });
+    });
+    document.getElementById("theme-toggle").addEventListener("click", () => {
+      const cur = document.documentElement.getAttribute("data-theme") || "dark";
+      setTheme(cur === "light" ? "dark" : "light");
+    });
+    document.querySelectorAll("#canvas-mode button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        setCanvasMode(btn.getAttribute("data-mode"));
+      });
+    });
+
+    (async function boot() {
+      syncThemeToggleLabel();
+      loadEdgeOpacity();
+      initAsideResize();
+      const params = new URLSearchParams(location.search);
+      const preferVec = params.get("vec");
+      const preferMode = params.get("mode");
+      setCanvasMode(preferMode === "attack" ? "attack" : "topology", { reload: false });
+      const engId = engagementIdFromPath();
+      try {
+        const ok = await loadEngagement(engId);
+        if (!ok) {
+          setStatus("open an engagement from home", true);
+          resize();
+          return;
+        }
+        await loadVectors(preferVec);
+        topologyCache = null;
+      } catch (e) {
+        setStatus(String(e), true);
+      }
+      resize();
+      loadGraph();
+    })();
+  </script>
+</body>
+</html>
